@@ -1,0 +1,2 @@
+Dekoder AAC Helix (RealNetworks), RealNetworks Public Source License 1.0 / RCSL 1.0 seperti tertulis di kepala tiap berkas.
+Diambil dari https://github.com/pschatzmann/arduino-libhelix (src/libhelix-aac). Perubahan di Siar: ConfigHelix.h dan utils/ ditulis ulang, assembly.h diberi pilihan SIAR.
