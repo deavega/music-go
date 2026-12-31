@@ -1,0 +1,6 @@
+# bangun.sh [host]: FFmpeg n4.4.5, hanya dekoder H.264
+set -e; cd "$(dirname "$0")"; D=${FF:-/home/claude/ff}; mkdir -p "$D"; [ -d "$D/src" ] || git clone --depth 1 -b n4.4.5 https://github.com/FFmpeg/FFmpeg "$D/src"
+C="--disable-everything --disable-programs --disable-doc --disable-avformat --disable-avdevice --disable-swresample --disable-swscale --disable-postproc --disable-avfilter --disable-network --disable-pthreads --disable-asm --disable-inline-asm --disable-x86asm --disable-debug --disable-runtime-cpudetect --disable-autodetect --disable-iconv --disable-error-resilience --enable-decoder=h264 --disable-dwt --disable-lsp --disable-faan --disable-pixelutils --disable-logging --enable-static --disable-shared"
+if [ "$1" = host ]; then mkdir -p "$D/b_host"; cd "$D/b_host"; ../src/configure $C --prefix="$D/o_host" --extra-cflags="-g -O2"; make -j8 install; exit; fi
+O=$PWD; mkdir -p "$D/b_psp"; cd "$D/b_psp"; ../src/configure $C --enable-cross-compile --cross-prefix=psp- --arch=mips --target-os=none --prefix="$D/o_psp" --extra-cflags="-G0 -O3 -I$PSPDEV/psp/include -I$PSPDEV/psp/sdk/include -fno-pic"
+sed -i 's/#define HAVE_FAST_CLZ 0/#define HAVE_FAST_CLZ 1/' config.h; make -j8 install; cp "$D"/o_psp/lib/lib{avcodec,avutil}.a "$O/"

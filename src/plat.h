@@ -12,6 +12,7 @@ void px_rect(int x, int y, int w, int h, u32 c);
 void px_grad(int x, int y, int w, int h, u32 top, u32 bot);
 void px_spr(const Tex *t, int u, int v, int w, int h, int x, int y, u32 c);
 void px_img(const u32 *px, int sisi, int x, int y, int w, int h);   /* gambar persegi RGBA, sisi = 32 atau 128 */
+void px_video(const u16 *px, int tw, int th, int uw, int uh, int x, int y, int w, int h);   /* RGB565, baris selebar tw */
 void px_clip(int x, int y, int w, int h);
 void plat_dorong(const void *p, int n);                    /* tulis cache CPU ke memori sebelum dibaca GPU */
 void plat_tekstur_ubah(const void *p, int n);              /* sebagian tekstur T4 berubah */
@@ -20,7 +21,7 @@ int plat_foto(void);                                       /* simpan layar yang 
 /* waktu */
 typedef struct { int th, bl, tg, jam, mnt, dtk; } Waktu;
 void plat_now(Waktu *w); int plat_zona(void);              /* selisih menit dari UTC */
-u32 plat_ms(void); void plat_tidur(int ms); void plat_acak(u8 *p, int n);
+u32 plat_ms(void); u32 plat_us(void); void plat_tidur(int ms); void plat_acak(u8 *p, int n);
 /* berkas, relatif terhadap folder aplikasi */
 int plat_read(const char *nama, void *p, int maks);        /* ukuran berkas, atau -1 */
 int plat_write(const char *nama, const void *p, int n);    /* aman: .tmp lalu ganti nama */
@@ -31,7 +32,7 @@ int fl_baca(int f, int pos, void *p, int n); int fl_tulis(int f, int pos, const 
 int plat_sisa_mb(void);
 /* utas & kunci */
 void plat_utas(const char *nama, void (*fn)(void), int prio, int tumpuk);
-enum { KU_DATA, KU_BERKAS, KU_PUTAR, KU_WIFI, KU_EPS, KU_TLS, KU_N }; void kunci(int k); void lepas(int k);
+enum { KU_DATA, KU_BERKAS, KU_PUTAR, KU_WIFI, KU_EPS, KU_TLS, KU_VIDEO, KU_ALIR, KU_N }; void kunci(int k); void lepas(int k);
 /* jaringan */
 int plat_profil(int *id, char nm[][40], int maks);
 int plat_wifi(int id, volatile int *batal, char *galat, int n); void plat_wifi_putus(void); int plat_wifi_siap(void); void plat_wifi_rusak(void); extern volatile int plat_habis_tidur; void plat_buka_ulang(void);   /* rusak: sambungan dianggap mati, tumpukan jaringan dimulai ulang saat menyambung lagi */

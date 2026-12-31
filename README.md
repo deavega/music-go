@@ -11,6 +11,7 @@ For the PSP Go and other PSPs with custom firmware. One `EBOOT.PBP` that talks d
 - **Home and Popular**: new releases, charts, top artists, moods and genres for the country you choose.
 - **Search** songs, videos, albums, playlists, and artists.
 - **Automatic mix**: play one song and similar songs are lined up after it.
+- **Video**: watch the video that goes with a song, full screen, in sync with the sound. 144p by default, 240p in Settings.
 - **Scrolling lyrics** that follow the song.
 - **Favorites and playlists** stored on the PSP. YouTube albums and playlists can be saved too.
 - **Equalizer** with five bands and nine presets, a sound booster up to +9 dB with a peak limiter, and volume levelling between songs.
@@ -49,8 +50,15 @@ New installs start with the United States charts. Change this in Settings (SELEC
 | Shelves and lists | X open or play, △ options |
 | Search | △ type, ◀ ▶ type of result |
 | Player | X pause, L/R change song, ◀ ▶ skip 10 seconds, ▲ lyrics, ▼ queue, □ favorite, SELECT shuffle, △ options |
+| Video | X pause, ◀ ▶ skip 10 seconds, L/R change song, □ favorite, O close |
 | Queue | X play, □ remove |
 | Equalizer | L/R preset, ◀ ▶ choose band, ▲ ▼ adjust, □ flat |
+
+## Video
+
+On the player, press △ → Watch video. Choosing a result under Search → Videos opens the video directly. Many songs have only a still picture as their video.
+
+The sound always comes first: when the PSP cannot keep up, pictures are dropped and the music plays on. `data/video.txt` lists the speed of the last video.
 
 ## If songs do not play
 
@@ -73,4 +81,4 @@ Needs [pspdev](https://github.com/pspdev/pspdev): run `make`. `tools/lihat.sh` r
 
 ## Libraries and sources
 
-mbedTLS, Helix AAC, miniz, stb_image, PSPSDK. Fonts: Inter, Poppins, Noto. Lyrics: LRCLIB and YouTube Music.
+mbedTLS, FFmpeg (LGPL 2.1, only the H.264 decoder, see `lib/ffmpeg`), Helix AAC, miniz, stb_image, PSPSDK. Fonts: Inter, Poppins, Noto. Lyrics: LRCLIB and YouTube Music.

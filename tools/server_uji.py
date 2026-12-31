@@ -15,6 +15,7 @@ def siap():
     sh('ffmpeg','-y','-i',D+'/lc.m4a','-c','copy','-f','hls','-hls_time','5','-hls_playlist_type','vod','-hls_segment_type','mpegts','-hls_segment_filename',D+'/s%03d.ts',D+'/x.m3u8')
     d=open(D+'/x.m3u8').read();open(D+'/dur','w').write(json.dumps(re.findall(r'EXTINF:([\d.]+)',d)))
     for i in range(len(re.findall('EXTINF',d))):sh('ffmpeg','-y','-i',D+'/s%03d.ts'%i,'-c','copy','-f','adts',D+'/s%03d.aac'%i)
+    for it,g in((160,'256x144'),(133,'426x240')):sh('ffmpeg','-y','-f','lavfi','-i',f"testsrc2=s={g}:r=30:d=184,drawtext=text='%{{pts}}':fontsize=h/4:x=(w-tw)/2:y=h/3:fontcolor=white:box=1:boxcolor=black",'-c:v','libx264','-profile:v','main','-pix_fmt','yuv420p','-b:v','110k' if it==160 else '260k','-g','150','-bf','2','-refs','3','-movflags','+dash+default_base_moof+global_sidx+frag_keyframe',D+f'/{it}.mp4')
     open(D+'/ok','w').close()
 J=lambda f:json.load(open(C+'/'+f))
 def songs():
@@ -33,6 +34,9 @@ def nyala(id,kl):
     base=dict(playabilityStatus=dict(status='OK'),videoDetails=dict(videoId=id,lengthSeconds='184',isLive=False,shortDescription='x "{[ y'*50))
     cap=MODE=='CAP' and random.random()<.5 or MODE=='CAPTERUS';u=lambda it:f'https://rr1.googlevideo.com/videoplayback?expire=1&id={id}&itag={it}&fexp=1,{"52227522" if cap and MODE!="CAPTERUS" else 7}&cap={int(cap)}&sig='+'A'*900
     f=[dict(itag=251,url=u(251),mimeType='audio/webm'),dict(itag=140,url=u(140)+'&dub=1',contentLength='5',audioTrack=dict(audioIsDefault=False)),dict(itag=140,url=u(140),mimeType='audio/mp4; codecs="mp4a.40.2"',contentLength=str(os.path.getsize(D+'/140.mp4')),approxDurationMs='184000',loudnessDb=4.2,audioTrack=dict(audioIsDefault=True))]
+    if MODE!='TANPAVIDEO':
+        for it in(133,160):
+            b=open(D+f'/{it}.mp4','rb').read(4<<16);i=b.index(b'sidx')-4;f.append(dict(itag=it,url=u(it),mimeType='video/mp4; codecs="avc1.4d400c"',contentLength=str(os.path.getsize(D+f'/{it}.mp4')),approxDurationMs='184000',initRange=dict(start='0',end=str(i-1)),indexRange=dict(start=str(i),end=str(i+int.from_bytes(b[i:i+4],'big')-1))))
     if MODE=='TOLAK' and kl=='VISIONOS':return dict(playabilityStatus=dict(status='LOGIN_REQUIRED',reason="Sign in to confirm you're not a bot"))
     if MODE=='HABIS':return dict(playabilityStatus=dict(status='UNPLAYABLE',reason='Video unavailable'))
     base['streamingData']=dict(adaptiveFormats=f,hlsManifestUrl='https://manifest.googlevideo.com/api/manifest/hls_variant/'+'x/'*400+'file/index.m3u8')
@@ -100,6 +104,11 @@ class S(http.server.BaseHTTPRequestHandler):
         if h=='rr1.googlevideo.com':
             if u.path.startswith('/seg/'):b=b'ID3\x04\0\0\0\0\0\x3f'+b'\0'*63+open(D+'/s%03d.aac'%int(u.path.split('/')[2]),'rb').read();return s.k(200,b,'audio/aac')
             a,e=map(int,q['range'][0].split('-'))
+            if q.get('itag',[''])[0] in('160','133'):
+                S.vn=getattr(S,'vn',0)+1
+                if MODE=='VTOLAK' and S.vn%3==0:return s.k(403)
+                if MODE=='VPUTUS' and random.random()<.3:s.connection.shutdown(2);return
+                return s.k(200,open(D+'/'+q['itag'][0]+'.mp4','rb').read()[a:e+1],'video/mp4')
             if (MODE=='POTONG' or q.get('cap')==['1']) and e>=1<<20:return s.k(403)
             if MODE=='TETES' and 'e' not in S.__dict__.get('x',''):
                 S.tn=getattr(S,'tn',0)+1

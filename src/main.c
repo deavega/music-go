@@ -23,7 +23,7 @@
 #include <stdio.h>
 PSP_MODULE_INFO("MusicGO", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
-PSP_HEAP_SIZE_KB(5120);
+PSP_HEAP_SIZE_KB(10240);
 PSP_MAIN_THREAD_STACK_SIZE_KB(128);
 
 static unsigned __attribute__((aligned(64))) list[1 << 15];
@@ -51,6 +51,10 @@ static void mode_t4(void) { if (!t8888) return; t8888 = 0; sceGuTexMode(GU_PSM_T
 void px_img(const u32 *p, int z, int x, int y, int w, int h) {
     flush_(); cur = 0; if (texon != 1) { sceGuEnable(GU_TEXTURE_2D); texon = 1; } if (!t8888) { t8888 = 1; sceGuTexMode(GU_PSM_8888, 0, 0, GU_FALSE); sceGuTexFilter(GU_LINEAR, GU_LINEAR); }
     sceGuTexImage(0, z, z, z, p); VT *m = sceGuGetMemory(2 * sizeof(VT)); m[0] = (VT){0, 0, 0xffffffff, x, y, 0, 0}; m[1] = (VT){z, z, 0xffffffff, x + w, y + h, 0, 0}; sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, m); mode_t4();
+}
+void px_video(const u16 *p, int tw, int th, int uw, int uh, int x, int y, int w, int h) {
+    flush_(); cur = 0; if (texon != 1) { sceGuEnable(GU_TEXTURE_2D); texon = 1; } t8888 = 1; sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE); sceGuTexFilter(GU_LINEAR, GU_LINEAR); sceGuTexImage(0, tw, th, tw, p); sceGuTexFlush();
+    for (int i = 0; i < w; i += 64) { int n = w - i < 64 ? w - i : 64; VT *m = sceGuGetMemory(2 * sizeof(VT)); m[0] = (VT){i * uw / w, 0, 0xffffffff, x + i, y, 0, 0}; m[1] = (VT){(i + n) * uw / w, uh, 0xffffffff, x + i + n, y + h, 0, 0}; sceGuDrawArray(GU_SPRITES, GU_TEXTURE_16BIT | GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_2D, 2, 0, m); } mode_t4();
 }
 void plat_tekstur_ubah(const void *p, int n) { sceKernelDcacheWritebackRange(p, n); texkotor = 1; }
 void plat_dorong(const void *p, int n) { sceKernelDcacheWritebackRange(p, n); }
@@ -101,7 +105,7 @@ int plat_huruf(int pos, void *p, int n) {                                 /* PBP
 /* ================= waktu & utas ================= */
 void plat_now(Waktu *w) { ScePspDateTime t; sceRtcGetCurrentClockLocalTime(&t); *w = (Waktu){t.year, t.month, t.day, t.hour, t.minute, t.second}; }
 int plat_zona(void) { u64 u, l; if (sceRtcGetCurrentTick(&u) < 0 || sceRtcConvertUtcToLocalTime(&u, &l) < 0) return 420; long long d = (long long)(l - u) / 60000000; return d > -900 && d < 900 ? (int)d : 420; }   /* langsung dari RTC */
-u32 plat_ms(void) { return (u32)(sceKernelGetSystemTimeWide() / 1000); }
+u32 plat_ms(void) { return (u32)(sceKernelGetSystemTimeWide() / 1000); } u32 plat_us(void) { return sceKernelGetSystemTimeLow(); }
 #ifdef UJI
 u32 uji_us(void) { return sceKernelGetSystemTimeLow(); }
 #endif
@@ -111,7 +115,7 @@ void plat_acak(u8 *p, int n) {                                            /* PSP
     for (int i = 0; i < n; i++) { for (int k = 0; k < 4; k++) { h = (h ^ sceKernelGetSystemTimeLow()) * 16777619u; if ((i & 7) == 0) sceKernelDelayThread(1 + (h & 31)); } p[i] = (h >> 13) ^ sceKernelUtilsMt19937UInt(&m) >> 7; }
 }
 static int jalan(SceSize a, void *p) { (void)a; (*(void (**)(void))p)(); return 0; }
-void plat_utas(const char *n, void (*f)(void), int prio, int kb) { static const int P[] = {0x12, 0x18, 0x30, 0x34}; SceUID t = sceKernelCreateThread(n, jalan, P[prio], kb * 1024, PSP_THREAD_ATTR_USER, 0); if (t >= 0) sceKernelStartThread(t, sizeof f, &f); }
+void plat_utas(const char *n, void (*f)(void), int prio, int kb) { static const int P[] = {0x12, 0x18, 0x30, 0x34, 0x32, 0x33}; SceUID t = sceKernelCreateThread(n, jalan, P[prio], kb * 1024, PSP_THREAD_ATTR_USER, 0); if (t >= 0) sceKernelStartThread(t, sizeof f, &f); }
 static SceUID ku[KU_N]; void kunci(int k) { sceKernelWaitSema(ku[k], 1, 0); } void lepas(int k) { sceKernelSignalSema(ku[k], 1); }
 void plat_tenaga(int t) { if (t) scePowerSetClockFrequency(333, 333, 166); else scePowerSetClockFrequency(222, 222, 111); }
 void plat_bangun(void) { scePowerTick(PSP_POWER_TICK_SUSPEND); }
@@ -277,7 +281,7 @@ int main(int argc, char **argv) {
         { static char nk[2000]; static int p = -1, t, n, ns; static const char K[] = "udlrxostLRPE^v<>"; if (p < 0) { p = 0; int z = plat_read(uji_lanjut ? "naskah2.txt" : "naskah.txt", nk, 1999); if (z < 0) z = 0; nk[z] = 0; }
           k = 0; if (t > 0) t--; else if (!nk[p] || nk[p] == '!') { if (nk[p]) { p = 1999; nk[1999] = 0; app_flush(); plat_write("hasil.txt", ul_, ulq); sceKernelDelayThread(300000); sceKernelExitGame(); } } else if (nk[p] == '.') { t = 30; p++; } else if (nk[p] == 'Z') { p++; daya_cb(0, PSP_POWER_CB_SUSPENDING, 0); if (net_siap) sceNetApctlDisconnect(); daya_cb(0, PSP_POWER_CB_RESUME_COMPLETE, 0); } else if (nk[p] == 'W') { p++; uji_gagal = 1; }
           else if (nk[p] == '@') { p++; char o[40]; snprintf(o, 40, "layar%02d.raw", ns++); void *v; int bw, pf; sceDisplayGetFrameBuf(&v, &bw, &pf, 0); plat_write(o, (void *)((u32)v | 0x44000000), 512 * 272 * 4);
-            ulq += snprintf(ul_ + ulq, sizeof ul_ - ulq, "%d: t %u hal1 %d/%d h4 %d/%d bebas %dK terbesar %dK, gambar %u us, main %d tunggu %d galat %d rate %d dur %d pos %d unduh %d/%d nkw %d qi %d lirik %d/%d hal %d/%d '%s' kabar '%s' tahap '%s' dek %u us\n", ns - 1, (unsigned)plat_ms(), HL[1].st, HL[1].n, HL[4].st, HL[4].n, (int)sceKernelTotalFreeMemSize() / 1024, (int)sceKernelMaxFreeMemSize() / 1024, (unsigned)tgb, P_.main, P_.tunggu, P_.galat, P_.rate, P_.dur, putar_pos(), un_dapat, un_total, nq, qi, lr_st, nlr, HL[0].st, HL[0].n, HL[0].gal, kabar, tahap, (unsigned)uji_dek); }
+            ulq += snprintf(ul_ + ulq, sizeof ul_ - ulq, "%d: t %u hal1 %d/%d h4 %d/%d bebas %dK terbesar %dK, gambar %u us, main %d tunggu %d galat %d rate %d dur %d pos %d unduh %d/%d nkw %d qi %d lirik %d/%d hal %d/%d '%s' kabar '%s' tahap '%s' dek %u us, vid st %d %dx%d jadi %d buang %d tampil %d loncat %d dek %d us warna %d us\n", ns - 1, (unsigned)plat_ms(), HL[1].st, HL[1].n, HL[4].st, HL[4].n, (int)sceKernelTotalFreeMemSize() / 1024, (int)sceKernelMaxFreeMemSize() / 1024, (unsigned)tgb, P_.main, P_.tunggu, P_.galat, P_.rate, P_.dur, putar_pos(), un_dapat, un_total, nq, qi, lr_st, nlr, HL[0].st, HL[0].n, HL[0].gal, kabar, tahap, (unsigned)uji_dek, V_.st, V_.w, V_.h, V_.jadi, V_.buang, V_.tampil, V_.loncat, (int)(V_.us_dek / (V_.jadi + 1)), (int)(V_.us_warna / (V_.jadi + 1))); }
           else if (nk[p] >= '0' && nk[p] <= '9') { n = 0; while (nk[p] >= '0' && nk[p] <= '9') n = n * 10 + nk[p++] - '0'; } else { const char *q = strchr(K, nk[p]); if (q) { k = 1u << (q - K); t = 2; if (n > 1) n--; else p++, n = 0; } else p++; } }
         u32 t0 = sceKernelGetSystemTimeLow(); if (app_update(k)) { begin(); app_draw(); flush_(); tgb = sceKernelGetSystemTimeLow() - t0; end(); } else sceDisplayWaitVblankStart(); continue;
 #endif

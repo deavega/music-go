@@ -131,10 +131,10 @@ static int gz_suap(Http *h, Gz *g, const u8 *p, int n) {                  /* 1 =
         if (out && h->isi && h->isi(h, g->kamus + g->pos, out)) return 1; g->pos = (g->pos + out) & (TINFL_LZ_DICT_SIZE - 1); if (s == TINFL_STATUS_DONE) g->selesai = 1; else if (s < 0) return -1; else if (!in && !out) break;
     } return 0;
 }
-volatile u32 net_hidup; static Kon *simpanan[4];                                                  /* sambungan yang dibiarkan terbuka, satu tiap utas */
+volatile u32 net_hidup; static Kon *simpanan[5];                                                  /* sambungan yang dibiarkan terbuka, satu tiap utas */
 static Kon *kon_ambil(int i) { kunci(KU_TLS); Kon *k = simpanan[i]; simpanan[i] = 0; lepas(KU_TLS); return k; }
 static void kon_buang(Kon *k) { if (k) { putus(k); free(k->b); free(k); } }
-void http_lepas(void) { for (int i = 0; i < 4; i++) kon_buang(kon_ambil(i)); }   /* sebelum WiFi diputus atau disambung ulang */
+void http_lepas(void) { for (int i = 0; i < 5; i++) kon_buang(kon_ambil(i)); }   /* sebelum WiFi diputus atau disambung ulang */
 int http_get(Http *h) {
     Kon *k = 0; char *b = malloc(4600), *lok = malloc(3072); Gz *gz = 0; h->galat[0] = 0; h->status = -1; int hasil = -1, sudah = 0, tetap = 0, lama = 0, terima = 0, sudah_tidur = plat_habis_tidur;
     if (h->jalur) k = kon_ambil(h->jalur - 1); if (!k) { if ((k = calloc(1, sizeof *k))) { k->s = -1; k->b = malloc(BUF); } }

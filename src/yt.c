@@ -108,14 +108,14 @@ typedef struct { Alir *a; int itag, bagus, hidup; char st[24], alasan[72]; } Car
 static int m_alir(Json *j, const char *n) { return !strcmp(n, "adaptiveFormats") || !strcmp(n, "playabilityStatus") || (!strcmp(n, "videoDetails") && j->d == 2); }
 static void o_alir(Json *j, const char *n, const char *p, int z) {
     (void)z; Cari *c = j->p; if (n[0] == 'p') { jteks(jj(p, "status"), c->st, 24); jteks(jj(p, "reason"), c->alasan, 72); return; } if (n[0] == 'v') { const char *q = jj(p, "isLive"); c->hidup = q && *q == 't'; if (!c->a->dur) c->a->dur = jangka(jj(p, "lengthSeconds"), 0) * 1000; return; }
-    int it = jangka(jj(p, "itag"), 0); if (it != 140 && it != 139) return; const char *u = jj(p, "url"); if (!u) return; int nilai = it == c->itag ? 4 : 1; const char *t = jj(p, "audioTrack"); if (!t) nilai += 2; else { const char *d = jj(t, "audioIsDefault"); if (d && *d == 't') nilai += 2; } const char *dr = jj(p, "isDrc"); if (dr && *dr == 't') nilai--; if (nilai <= c->bagus) return;   /* video bersulih suara: ambil suara aslinya */
+    int it = jangka(jj(p, "itag"), 0); if (it == 160 || it == 133) { int mau = S.vmutu ? 133 : 160; const char *u = jj(p, "url"); int ix = jangka(jj(p, "indexRange.end"), 0); if (u && ix > 0 && c->a->vitag != mau) { jteks(u, c->a->vurl, sizeof c->a->vurl); c->a->vbyte = jangka(jj(p, "contentLength"), 0); c->a->vidx = ix; c->a->vitag = it; } return; } if (it != 140 && it != 139) return; const char *u = jj(p, "url"); if (!u) return; int nilai = it == c->itag ? 4 : 1; const char *t = jj(p, "audioTrack"); if (!t) nilai += 2; else { const char *d = jj(t, "audioIsDefault"); if (d && *d == 't') nilai += 2; } const char *dr = jj(p, "isDrc"); if (dr && *dr == 't') nilai--; if (nilai <= c->bagus) return;   /* video bersulih suara: ambil suara aslinya */
     c->bagus = nilai; jteks(u, c->a->url, sizeof c->a->url); c->a->byte = jangka(jj(p, "contentLength"), 0); c->a->itag = it; c->a->dur = jangka(jj(p, "approxDurationMs"), c->a->dur); const char *l = jj(p, "loudnessDb"); c->a->db = l ? strtof(l, 0) : 0;
 }
 static void t_alir(Json *j, const char *n, const char *v) { Cari *c = j->p; if (!strcmp(n, "hlsManifestUrl")) salin(c->a->hls, sizeof c->a->hls, v); }
 static void konteks(char *o, int m, const Klien *k) { snprintf(o, m, "\"context\":{\"client\":{\"clientName\":\"%s\",\"clientVersion\":\"%s\",\"deviceMake\":\"%s\",\"deviceModel\":\"%s\",\"osName\":\"%s\",\"osVersion\":\"%s\",\"hl\":\"en\",\"gl\":\"%s\"%s%s%s}}", k->nama, k->versi, k->merek, k->model, k->os, k->osv, yt_kode(S.negara), vis[0] ? ",\"visitorData\":\"" : "", vis, vis[0] ? "\"" : ""); }
 static int pos_b(const Klien *k, const char *u, const char *kr, volatile int *batal) { static char tb[900]; memset(hb, 0, sizeof *hb); strcpy(hb->url, u); snprintf(tb, sizeof tb, "X-YouTube-Client-Name: %s\r\nX-YouTube-Client-Version: %s\r\nX-Goog-Api-Format-Version: 2\r\n%s%s%s", k->no, k->versi, vis[0] ? "X-Goog-Visitor-Id: " : "", vis, vis[0] ? "\r\n" : ""); hb->ua = k->ua; hb->tambah = tb; hb->kirim = kr; hb->gzip = 1; hb->jalur = 3; hb->sabar = 12000; hb->batal = batal; hb->kepala = s_kep; hb->isi = s_json; hb->p = jb; json_mulai(jb); return http_get(hb); }
 static int yt_siap_b(void) { if (!jb) { jb = calloc(1, sizeof *jb); if (jb) jb->r = malloc(JBUF); hb = calloc(1, sizeof *hb); } return jb && jb->r && hb; }
-int yt_alir(const char *id, int kl, Alir *a, volatile int *batal, char *g) {
+static int alir_(const char *id, int kl, Alir *a, volatile int *batal, char *g) {
     if (!yt_siap_b()) { strcpy(g, T_("Not enough memory")); return -1; } const Klien *k = &KL[kl]; static char kt[1400], kr[1700], u[200];
     for (int coba = 0; coba < 2; coba++) {
         if (!vis[0]) { konteks(kt, sizeof kt, k); snprintf(kr, sizeof kr, "{%s}", kt); jb->mau = m_nol; jb->obj = 0; jb->teks = t_vis; jb->p = 0; if (pos_b(k, "https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false", kr, batal) < 0) { salin(g, 72, hb->galat); return -1; } }
@@ -127,6 +127,7 @@ int yt_alir(const char *id, int kl, Alir *a, volatile int *batal, char *g) {
         if (coba || (s == 200 && strcmp(c.st, "LOGIN_REQUIRED"))) break; vis[0] = 0;                /* identitas tamu yang basi: minta yang baru sekali */
     } return 0;
 }
+int yt_alir(const char *id, int kl, Alir *a, volatile int *batal, char *g) { kunci(KU_ALIR); int r = *batal ? -1 : alir_(id, kl, a, batal, g); lepas(KU_ALIR); return r; }   /* dipakai utas suara dan utas video */
 /* identitas tamu dan sambungan disiapkan sebelum lagu pertama dipilih, supaya suaranya lebih cepat mulai */
 void yt_hangat(volatile int *batal) { static char kt[1400], kr[1500]; if (vis[0] || !yt_siap_b()) return; const Klien *k = &KL[0]; konteks(kt, sizeof kt, k); snprintf(kr, sizeof kr, "{%s}", kt); jb->mau = m_nol; jb->obj = 0; jb->teks = t_vis; jb->p = 0; pos_b(k, "https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false", kr, batal); }
 /* ===== lirik ===== */
