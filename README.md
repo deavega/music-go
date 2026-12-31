@@ -14,6 +14,7 @@ For the PSP Go and other PSPs with custom firmware. One `EBOOT.PBP` that talks d
 - **Equalizer** with five bands and nine presets, a sound booster up to +9 dB with a peak limiter, and volume levelling between songs.
 - Continues after the PSP has been asleep.
 - The next song is prepared in advance. Songs you have played come from the cache.
+- **English or Indonesian** interface: Settings (SELECT) → Language.
 - Six themes: Lavender, Sky, Mint, Peach, Lemon, Dark. The player follows the cover's color.
 
 ## Important: enable the wpa2psp plugin

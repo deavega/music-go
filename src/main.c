@@ -128,17 +128,17 @@ static char jg[1800]; static int jn = -1; static void catat(const char *f, int a
 static int uji_gagal;
 #endif
 int plat_wifi(int id, volatile int *batal, char *g, int n) {              /* minta sambungan berulang: setelah PSP bangun, permintaan pertama sering diabaikan */
-    int st = 0, r = 0, lalu = -1, diam = 0, minta = 0; plat_tenaga(1); if (!nyalakan()) { catat("modul jaringan gagal", 0, 0); salin(g, n, "The PSP network modules failed to load"); return 0; } if (plat_wifi_siap()) return 1;
+    int st = 0, r = 0, lalu = -1, diam = 0, minta = 0; plat_tenaga(1); if (!nyalakan()) { catat("modul jaringan gagal", 0, 0); salin(g, n, T_("The PSP network modules failed to load")); return 0; } if (plat_wifi_siap()) return 1;
 #ifdef UJI
     if (uji_gagal) { plat_tidur(3000); salin(g, n, "uji gagal"); catat("uji gagal", 0, 0); return 0; }
 #endif
-    if (!sceWlanGetSwitchState()) { catat("sakelar WLAN mati", 0, 0); salin(g, n, "The PSP's WLAN switch is off"); return 0; }
+    if (!sceWlanGetSwitchState()) { catat("sakelar WLAN mati", 0, 0); salin(g, n, T_("The PSP's WLAN switch is off")); return 0; }
     if (perlu_ulang || (sceNetApctlGetState(&st) >= 0 && st)) { r = sceNetApctlDisconnect(); catat("putuskan sisa lama: keadaan %d hasil %08X", st, r); for (int i = 0; i < 30; i++) { plat_tidur(100); if (sceNetApctlGetState(&st) >= 0 && !st) break; } perlu_ulang = 0; }
     for (int i = 0; i < 350 && !quit && !(batal && *batal); i++) {
         r = sceNetApctlGetState(&st); if (r < 0) st = 0; if (st == PSP_NET_APCTL_STATE_GOT_IP) { catat("tersambung setelah %d permintaan, %d00 ms", minta, i); return 1; } if (st != lalu) { lalu = st; diam = 0; } else diam++;
         if (!st && (!minta || diam >= 20)) { r = sceNetApctlConnect(id); minta++; diam = 0; if (minta < 4 || r < 0) catat("minta sambung ke profil %d: %08X", id, r); } else if (st && diam >= 130) { catat("macet di keadaan %d, diulang (%d)", st, minta); sceNetApctlDisconnect(); diam = 0; plat_tidur(800); }
         plat_tidur(100); }
-    catat("GAGAL tersambung, keadaan %d setelah %d permintaan", st, minta); sceNetApctlDisconnect(); salin(g, n, "WiFi did not connect. Check password and range."); return 0;
+    catat("GAGAL tersambung, keadaan %d setelah %d permintaan", st, minta); sceNetApctlDisconnect(); salin(g, n, T_("WiFi did not connect. Check password and range.")); return 0;
 }
 /* pengaman terakhir: buka ulang aplikasi ini sendiri, seperti keluar lalu masuk lagi */
 #include <psploadexec.h>

@@ -1,8 +1,8 @@
 /* Data bersama. Semua yang di sini dijaga KU_DATA. */
 #pragma once
 #include "plat.h"
-#define VERSI "1.5"
-#define JM(n) ((n) == 1 ? "" : "s")            /* English plural */
+#define VERSI "1.6"
+#define JM(n) ((n) == 1 || S.bahasa ? "" : "s")            /* English plural */
 #define MAXBT 250                                          /* butir tiap halaman, juga batas lagu satu playlist */
 #define MAXRAK 16
 #define MAXQ 300
@@ -16,7 +16,8 @@ enum { H_BERANDA, H_POPULER, H_CARI, H_PUSTAKA, H_TUMPUK, H_N = H_TUMPUK + 5 };
 typedef struct { u8 jenis, tokj, lanjut, lokal; int st, n, nrak; u32 gen; char id[64], param[56], judul[96], sub[96], seni[160], gal[72]; char rak[MAXRAK][52]; char tok[2600];
     int kol, atas; s16 rp[MAXRAK]; int rs; float gy, gx[MAXRAK]; Butir b[MAXBT]; } Halaman;              /* kol = pilihan pada daftar (-1 tombol atas), rs/rp = rak dan kartu terpilih, gy/gx = gulir halus */
 extern Halaman HL[H_N];
-typedef struct { u32 magik; u8 tema, mutu, rata, negara, hemat, acak, ulang, eq; s8 pita[5]; u8 temb, lirik, lantang; s32 profil; u32 cadang[6]; } Setel;   /* mutu 0 = 128 kbps, 1 = 48 kbps; temb = batas tembolok */
+typedef struct { u32 magik; u8 tema, mutu, rata, negara, hemat, acak, ulang, eq; s8 pita[5]; u8 temb, lirik, lantang; s32 profil; u8 bahasa, sisa_[3]; u32 cadang[5]; } Setel;   /* mutu 0 = 128 kbps, 1 = 48 kbps; temb = batas tembolok */
+const char *T_(const char *s);            /* bahasa.c: teks Inggris ke bahasa pilihan (S.bahasa 0 Inggris, 1 Indonesia) */
 extern Setel S;
 extern Lagu Q[MAXQ]; extern u16 urut[MAXQ]; extern int nq, qi;   /* antrean; urut = urutan putar, qi = letak di urut */
 extern Lagu FV[MAXBT]; extern int nfv; typedef struct { u32 no; char nama[40]; int n; char seni[160]; } Pl; extern Pl PL_[MAXPL]; extern int npl; extern Butir SV[MAXSV]; extern int nsv;

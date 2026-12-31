@@ -1,7 +1,7 @@
 TARGET = MusicGO
 TLS = aes asn1parse asn1write bignum bignum_core bignum_mod bignum_mod_raw chacha20 chachapoly cipher cipher_wrap constant_time ctr_drbg ecdh ecdsa ecp ecp_curves ecp_curves_new entropy gcm md oid pk pk_ecc pk_wrap pkparse platform platform_util poly1305 rsa rsa_alt_helpers sha1 sha256 sha512 ssl_ciphersuites ssl_client ssl_msg ssl_tls ssl_tls12_client x509 x509_crt block_cipher
 AAC = aacdec aactabs bitstream buffers dct4 decelmnt dequant fft filefmt huffman hufftabs imdct noiseless pns sbr sbrfft sbrfreq sbrhfadj sbrhfgen sbrhuff sbrimdct sbrmath sbrqmf sbrside sbrtabs stproc tns trigtabs
-OBJS = notekey/stub.o $(addprefix src/,main.o app.o aset.o data.o json.o yt.o alir.o net.o ca.o kerja.o putar.o huruf.o) lib/miniz/miniz_tinfl.o $(addprefix lib/mbedtls/library/,$(addsuffix .o,$(TLS))) $(addprefix lib/helix-aac/,$(addsuffix .o,$(AAC)))
+OBJS = notekey/stub.o $(addprefix src/,main.o app.o bahasa.o aset.o data.o json.o yt.o alir.o net.o ca.o kerja.o putar.o huruf.o) lib/miniz/miniz_tinfl.o $(addprefix lib/mbedtls/library/,$(addsuffix .o,$(TLS))) $(addprefix lib/helix-aac/,$(addsuffix .o,$(AAC)))
 CFLAGS = -O2 -G0 -Wall -Wno-misleading-indentation -Wno-format-truncation -Wno-stringop-truncation -D_GNU_SOURCE -DMBEDTLS_CONFIG_FILE='"tls_konfig.h"' $(EXTRA)
 INCDIR = src lib/mbedtls/include lib/helix-aac lib/miniz
 LIBS = -lpspsystemctrl_user -lpspgu -lpspge -lpspdisplay -lpspctrl -lpsppower -lpspkubridge -lpsprtc -lpspaudio -lpsphprm -lpsputility -lpspnet_inet -lpspnet_apctl -lpspnet_resolver -lpspnet -lpspwlan -lm

@@ -56,13 +56,13 @@ time_t siar_time(time_t *t) { time_t v = 946684800 + (time_t)((int)sekarang() + 
 static int perbaiki_jam(volatile int *batal) {
     static const char *const U[] = {"http://captive.apple.com/hotspot-detect.html", "http://www.google.com/generate_204"}; Http *h = malloc(sizeof *h); int ok = 0; if (!h) return 0;
     for (int i = 0; i < 2 && !ok; i++) { memset(h, 0, sizeof *h); strcpy(h->url, U[i]); h->batal = batal; http_get(h); u32 m = h->tgl[0] ? baca_tanggal(h->tgl) : 0; if (m > MENIT_BUAT) { int k = (int)(m - sekarang()); if (abs(k - koreksi) > 5) { koreksi = k; ok = 1; } else break; } }
-    free(h); if (ok && !ada_kabar) { strcpy(kabar, "PSP clock is off. Music GO uses internet time."); ada_kabar = 1; } return ok;
+    free(h); if (ok && !ada_kabar) { strcpy(kabar, T_("PSP clock is off. Music GO uses internet time.")); ada_kabar = 1; } return ok;
 }
 static int bio_k(void *c, const unsigned char *b, size_t n) { Kon *k = c; int r = so_kirim(k->s, b, n); return r > 0 ? r : r == -1 ? MBEDTLS_ERR_SSL_WANT_WRITE : -0x4E; }
 static int bio_b(void *c, unsigned char *b, size_t n) { Kon *k = c; int r = so_baca(k->s, b, n); return r > 0 ? r : r == 0 ? 0 : r == -1 ? MBEDTLS_ERR_SSL_WANT_READ : -0x4C; }
 static int batal(Http *h) { return h->batal && *h->batal; }
 static void gal(Http *h, const char *s) { if (!h->galat[0]) salin(h->galat, sizeof h->galat, s); }
-static int tunggu(Kon *k, u32 t0) { if (batal(k->h)) { gal(k->h, "Cancelled"); return 0; } if (plat_ms() - t0 > (u32)(k->h->sabar ? k->h->sabar : SABAR)) { gal(k->h, "The server did not answer"); return 0; } plat_tidur(2); return 1; }
+static int tunggu(Kon *k, u32 t0) { if (batal(k->h)) { gal(k->h, T_("Cancelled")); return 0; } if (plat_ms() - t0 > (u32)(k->h->sabar ? k->h->sabar : SABAR)) { gal(k->h, T_("The server did not answer")); return 0; } plat_tidur(2); return 1; }
 static void putus(Kon *k) {
     if (k->tls) { mbedtls_ssl_free(&k->ssl); mbedtls_ssl_config_free(&k->cf); mbedtls_ctr_drbg_free(&k->rng); mbedtls_entropy_free(&k->ent); k->tls = 0; }
     if (k->s >= 0) so_tutup(k->s); k->s = -1; k->p = k->n = 0;
@@ -70,41 +70,41 @@ static void putus(Kon *k) {
 static int sambung(Kon *k, const char *host, int port, int tls) {
     Http *h = k->h;  k->s = so_buka(host, port, h->batal); char g[72];
     static volatile int gagal_so; extern volatile u32 net_hidup; if (k->s >= 0) gagal_so = 0; else if (!batal(h) && plat_wifi_siap() && ++gagal_so >= 3 && plat_ms() - net_hidup > 15000) { gagal_so = 0; plat_wifi_rusak(); }   /* tersambung hanya di atas kertas: paksa sambung ulang */
-    if (k->s < 0) { if (batal(h)) gal(h, "Cancelled"); snprintf(g, 72, k->s == -1 ? "Address %.40s not found" : "Cannot reach %.40s", host); gal(h, g); k->s = -1; return 0; }
+    if (k->s < 0) { if (batal(h)) gal(h, T_("Cancelled")); snprintf(g, 72, k->s == -1 ? T_("Address %.40s not found") : T_("Cannot reach %.40s"), host); gal(h, g); k->s = -1; return 0; }
     if (!tls) { return 1; }
     k->tls = 1; mbedtls_ssl_init(&k->ssl); mbedtls_ssl_config_init(&k->cf); mbedtls_ctr_drbg_init(&k->rng); mbedtls_entropy_init(&k->ent);
-    if (mbedtls_ctr_drbg_seed(&k->rng, mbedtls_entropy_func, &k->ent, (const u8 *)"musicgo", 7) || mbedtls_ssl_config_defaults(&k->cf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT)) { gal(h, "TLS could not be started"); return 0; }
+    if (mbedtls_ctr_drbg_seed(&k->rng, mbedtls_entropy_func, &k->ent, (const u8 *)"musicgo", 7) || mbedtls_ssl_config_defaults(&k->cf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT)) { gal(h, T_("TLS could not be started")); return 0; }
     static const int cs[] = {MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
         MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, MBEDTLS_TLS_RSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_RSA_WITH_AES_256_GCM_SHA384, MBEDTLS_TLS_RSA_WITH_AES_128_CBC_SHA, 0};
     static const uint16_t gr[] = {MBEDTLS_SSL_IANA_TLS_GROUP_SECP256R1, MBEDTLS_SSL_IANA_TLS_GROUP_X25519, MBEDTLS_SSL_IANA_TLS_GROUP_SECP384R1, MBEDTLS_SSL_IANA_TLS_GROUP_SECP521R1, 0};
     mbedtls_ssl_conf_ciphersuites(&k->cf, cs); mbedtls_ssl_conf_groups(&k->cf, gr);
     mbedtls_ssl_conf_rng(&k->cf, mbedtls_ctr_drbg_random, &k->rng); mbedtls_ssl_conf_authmode(&k->cf, MBEDTLS_SSL_VERIFY_REQUIRED); mbedtls_ssl_conf_ca_cb(&k->cf, cari_akar, 0);
-    if (mbedtls_ssl_setup(&k->ssl, &k->cf) || mbedtls_ssl_set_hostname(&k->ssl, host)) { gal(h, "Not enough memory for TLS"); return 0; }
+    if (mbedtls_ssl_setup(&k->ssl, &k->cf) || mbedtls_ssl_set_hostname(&k->ssl, host)) { gal(h, T_("Not enough memory for TLS")); return 0; }
     mbedtls_ssl_set_bio(&k->ssl, k, bio_k, bio_b, 0); ses_pakai(k, host); u32 t0 = plat_ms(); int r;
     while ((r = mbedtls_ssl_handshake(&k->ssl))) {
         if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) { if (!tunggu(k, t0)) return 0; continue; }
         if (r == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) { u32 f = mbedtls_ssl_get_verify_result(&k->ssl); int tg = f & (MBEDTLS_X509_BADCERT_EXPIRED | MBEDTLS_X509_BADCERT_FUTURE), lain = f & ~(MBEDTLS_X509_BADCERT_EXPIRED | MBEDTLS_X509_BADCERT_FUTURE); k->jam = !!tg;
-            if (lain & MBEDTLS_X509_BADCERT_CN_MISMATCH) snprintf(g, 72, "Certificate is not for %.40s", host); else if (lain) snprintf(g, 72, "Certificate of %.30s not trusted (%X)", host, (unsigned)f); else { Waktu w; plat_now(&w); snprintf(g, 72, "Certificate date refused. PSP clock: %d-%02d-%02d %02d:%02d", w.th, w.bl, w.tg, w.jam, w.mnt); } gal(h, g); }
-        else { snprintf(g, 72, "Secure connection failed (-0x%04X)", (unsigned)-r); gal(h, g); } return 0;
+            if (lain & MBEDTLS_X509_BADCERT_CN_MISMATCH) snprintf(g, 72, T_("Certificate is not for %.40s"), host); else if (lain) snprintf(g, 72, T_("Certificate of %.30s not trusted (%X)"), host, (unsigned)f); else { Waktu w; plat_now(&w); snprintf(g, 72, T_("Certificate date refused. PSP clock: %d-%02d-%02d %02d:%02d"), w.th, w.bl, w.tg, w.jam, w.mnt); } gal(h, g); }
+        else { snprintf(g, 72, T_("Secure connection failed (-0x%04X)"), (unsigned)-r); gal(h, g); } return 0;
     }
     ses_simpan(k, host);
     return 1;
 }
 static int kirim(Kon *k, const char *b, int n) {
     u32 t0 = plat_ms(); while (n > 0) { int r = k->tls ? mbedtls_ssl_write(&k->ssl, (const u8 *)b, n) : so_kirim(k->s, b, n);
-        if (r > 0) { b += r; n -= r; t0 = plat_ms(); continue; } if (k->tls ? (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) : r == -1) { if (!tunggu(k, t0)) return 0; continue; } gal(k->h, "Connection lost"); return 0; } return 1;
+        if (r > 0) { b += r; n -= r; t0 = plat_ms(); continue; } if (k->tls ? (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) : r == -1) { if (!tunggu(k, t0)) return 0; continue; } gal(k->h, T_("Connection lost")); return 0; } return 1;
 }
 static int isi_buf(Kon *k) {                                             /* 1 ada data, 0 selesai, -1 galat */
     if (k->p < k->n) return 1; k->p = k->n = 0; u32 t0 = plat_ms();
     for (;;) {
-        if (batal(k->h)) { gal(k->h, "Cancelled"); return -1; }
+        if (batal(k->h)) { gal(k->h, T_("Cancelled")); return -1; }
         int r = k->tls ? mbedtls_ssl_read(&k->ssl, k->b, BUF) : so_baca(k->s, k->b, BUF); if (r > 0) { k->n = r; return 1; }
         if (r == 0 || (k->tls && r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY)) return 0;
         if (k->tls ? (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) : r == -1) { if (!tunggu(k, t0)) return -1; continue; }
-        gal(k->h, "Connection lost"); return -1;
+        gal(k->h, T_("Connection lost")); return -1;
     }
 }
-static int baris(Kon *k, char *o, int m) { int n = 0; for (;;) { int r = isi_buf(k); if (r <= 0) { if (!r) gal(k->h, "The server's reply was cut short"); return -1; } int c = k->b[k->p++]; if (c == '\n') break; if (c != '\r' && n < m - 1) o[n++] = c; } o[n] = 0; return n; }
+static int baris(Kon *k, char *o, int m) { int n = 0; for (;;) { int r = isi_buf(k); if (r <= 0) { if (!r) gal(k->h, T_("The server's reply was cut short")); return -1; } int c = k->b[k->p++]; if (c == '\n') break; if (c != '\r' && n < m - 1) o[n++] = c; } o[n] = 0; return n; }
 static int urai(const char *u, char *host, int m, int *port, const char **jalan) {
     int tls; if (!strncasecmp(u, "https://", 8)) { tls = 1; u += 8; } else if (!strncasecmp(u, "http://", 7)) { tls = 0; u += 7; } else return -1;
     int n = 0; const char *at = u; while (*at && !strchr("/?#@", *at)) at++; if (*at == '@') u = at + 1;
@@ -138,9 +138,9 @@ void http_lepas(void) { for (int i = 0; i < 4; i++) kon_buang(kon_ambil(i)); }  
 int http_get(Http *h) {
     Kon *k = 0; char *b = malloc(4600), *lok = malloc(3072); Gz *gz = 0; h->galat[0] = 0; h->status = -1; int hasil = -1, sudah = 0, tetap = 0, lama = 0, terima = 0, sudah_tidur = plat_habis_tidur;
     if (h->jalur) k = kon_ambil(h->jalur - 1); if (!k) { if ((k = calloc(1, sizeof *k))) { k->s = -1; k->b = malloc(BUF); } }
-    if (!k || !b || !lok || !k->b) { gal(h, "Not enough memory"); goto beres; } k->h = h;
+    if (!k || !b || !lok || !k->b) { gal(h, T_("Not enough memory")); goto beres; } k->h = h;
     for (int alih = 0; alih < 8; alih++) {
-        char host[128]; int port; const char *jl; int tls = urai(h->url, host, sizeof host, &port, &jl); if (tls < 0) { gal(h, "Address not recognised"); goto beres; }
+        char host[128]; int port; const char *jl; int tls = urai(h->url, host, sizeof host, &port, &jl); if (tls < 0) { gal(h, T_("Address not recognised")); goto beres; }
         lama = k->s >= 0 && k->tls == tls && k->port == port && !strcmp(k->host, host) && plat_ms() - k->pakai < 25000 && plat_wifi_siap();
         if (!lama) { putus(k); if (!sambung(k, host, port, tls)) { if (!k->jam || sudah) goto beres; sudah = 1; k->jam = 0; putus(k); if (!perbaiki_jam(h->batal)) goto beres; h->galat[0] = 0; alih--; continue; } salin(k->host, sizeof k->host, host); k->port = port; }
         k->p = k->n = 0; tetap = terima = 0; int n = snprintf(b, 4600, "%s %s", h->kirim ? "POST" : "GET", *jl == '/' ? "" : "/"); for (const char *p = jl; *p && *p != '#' && n < 3700; p++) { u8 c = *p; if (c <= ' ' || c >= 127) n += sprintf(b + n, "%%%02X", c); else b[n++] = c; }
@@ -150,22 +150,22 @@ int http_get(Http *h) {
         if (h->kirim) n += snprintf(b + n, 4600 - n, "Content-Type: application/json\r\nContent-Length: %d\r\n", (int)strlen(h->kirim));
         n += snprintf(b + n, 4600 - n, "\r\n"); if (n > 4590) { gal(h, "Alamat terlalu panjang"); goto beres; }
         if (!kirim(k, b, n) || (h->kirim && !kirim(k, h->kirim, strlen(h->kirim)))) { if (lama && !batal(h)) { putus(k); h->galat[0] = 0; alih--; continue; } goto beres; }
-        int ch, st, ulang = 0; do { ch = 0; st = 0; h->panjang = h->total = -1; h->tipe[0] = lok[0] = 0; int zip = 0; if (baris(k, b, 4600) < 0) { ulang = lama && !terima; break; } terima = 1; char *q = strchr(b, ' '); if (strncmp(b, "HTTP/", 5) || !q) { gal(h, "The server's reply was not recognised"); goto beres; } st = atoi(q + 1); tetap = b[7] == '1';
+        int ch, st, ulang = 0; do { ch = 0; st = 0; h->panjang = h->total = -1; h->tipe[0] = lok[0] = 0; int zip = 0; if (baris(k, b, 4600) < 0) { ulang = lama && !terima; break; } terima = 1; char *q = strchr(b, ' '); if (strncmp(b, "HTTP/", 5) || !q) { gal(h, T_("The server's reply was not recognised")); goto beres; } st = atoi(q + 1); tetap = b[7] == '1';
             for (;;) { int m = baris(k, b, 4600); if (m < 0) goto beres; if (!m) break; char *v = strchr(b, ':'); if (!v) continue; *v++ = 0; while (*v == ' ') v++;
                 if (!strcasecmp(b, "content-length")) h->panjang = strlen(v) > 9 ? 0x7fffffff : atoi(v); else if (!strcasecmp(b, "transfer-encoding")) ch = !!strcasestr(v, "chunked"); else if (!strcasecmp(b, "location")) salin(lok, 3072, v);
                 else if (!strcasecmp(b, "content-range")) { char *z = strchr(v, '/'); if (z && z[1] != '*') h->total = atoi(z + 1); } else if (!strcasecmp(b, "date")) salin(h->tgl, 40, v); else if (!strcasecmp(b, "content-type")) salin(h->tipe, 48, v);
                 else if (!strcasecmp(b, "content-encoding")) zip = !!strcasestr(v, "gzip"); else if (!strcasecmp(b, "connection") && strcasestr(v, "close")) tetap = 0; }
-            if (zip && !gz) { gz = malloc(sizeof *gz); if (!gz) { gal(h, "Not enough memory"); goto beres; } } if (zip) { tinfl_init(&gz->d); gz->pos = gz->kp = gz->selesai = gz->lewat = 0; } else { free(gz); gz = 0; }
+            if (zip && !gz) { gz = malloc(sizeof *gz); if (!gz) { gal(h, T_("Not enough memory")); goto beres; } } if (zip) { tinfl_init(&gz->d); gz->pos = gz->kp = gz->selesai = gz->lewat = 0; } else { free(gz); gz = 0; }
         } while (st >= 100 && st < 200);
         if (ulang && !batal(h)) { putus(k); h->galat[0] = 0; alih--; continue; } if (!terima) goto beres;   /* server sudah menutup sambungan lama */
-        h->status = st; if (st >= 300 && st < 400 && st != 304 && lok[0]) { char *t = malloc(3072); if (!t) { gal(h, "Not enough memory"); goto beres; } gabung(t, 3072, h->url, lok); strcpy(h->url, t); free(t); putus(k); if (alih == 7) gal(h, "Too many redirects"); continue; }
+        h->status = st; if (st >= 300 && st < 400 && st != 304 && lok[0]) { char *t = malloc(3072); if (!t) { gal(h, T_("Not enough memory")); goto beres; } gabung(t, 3072, h->url, lok); strcpy(h->url, t); free(t); putus(k); if (alih == 7) gal(h, T_("Too many redirects")); continue; }
         if (h->total < 0 && st == 200) h->total = h->panjang; if (h->kepala && h->kepala(h)) { hasil = st; tetap = 0; goto beres; }
         if (st == 304 || st == 204) { hasil = st; goto beres; }
         int sisa = ch ? 0 : h->panjang, awal = 1; if (!ch && sisa < 0) tetap = 0;
         for (;;) {
             if (ch && !sisa) { if (!awal && baris(k, b, 64) < 0) goto beres; awal = 0; if (baris(k, b, 64) < 0) goto beres; sisa = strtol(b, 0, 16); if (sisa <= 0) { while (baris(k, b, 200) > 0) ; break; } }
-            if (!sisa) break; int r = isi_buf(k); if (r < 0) { tetap = 0; goto beres; } if (!r) { tetap = 0; if (sisa < 0) break; gal(h, "Connection lost midway"); goto beres; }
-            int m = k->n - k->p; if (sisa > 0 && m > sisa) m = sisa; int z = gz ? gz_suap(h, gz, k->b + k->p, m) : h->isi ? h->isi(h, k->b + k->p, m) : 0; if (z) { tetap = 0; if (z < 0) { gal(h, "The reply was damaged"); goto beres; } hasil = st; goto beres; } k->p += m; if (sisa > 0) sisa -= m;
+            if (!sisa) break; int r = isi_buf(k); if (r < 0) { tetap = 0; goto beres; } if (!r) { tetap = 0; if (sisa < 0) break; gal(h, T_("Connection lost midway")); goto beres; }
+            int m = k->n - k->p; if (sisa > 0 && m > sisa) m = sisa; int z = gz ? gz_suap(h, gz, k->b + k->p, m) : h->isi ? h->isi(h, k->b + k->p, m) : 0; if (z) { tetap = 0; if (z < 0) { gal(h, T_("The reply was damaged")); goto beres; } hasil = st; goto beres; } k->p += m; if (sisa > 0) sisa -= m;
         }
         hasil = st; goto beres;
     }

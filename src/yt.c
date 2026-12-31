@@ -61,16 +61,16 @@ static int s_json(Http *h, const u8 *p, int n) { terpakai = plat_ms(); return js
 static int s_kep(Http *h) { return h->status != 200; }
 static Json *js; static Http *ha;
 static int siapkan(void) { if (!js) { js = calloc(1, sizeof *js); if (js) js->r = malloc(JBUF); ha = calloc(1, sizeof *ha); } return js && js->r && ha; }
-static int tolak(char *g, const char *n) { if (ha->status > 0) snprintf(g, 72, "%s refused (%d)", n, ha->status); else salin(g, 72, ha->galat); return 0; }
+static int tolak(char *g, const char *n) { if (ha->status > 0) snprintf(g, 72, T_("%s refused (%d)"), n, ha->status); else salin(g, 72, ha->galat); return 0; }
 static int minta_(const char *jalan, const char *badan, volatile int *batal, char *g) {   /* POST ke music.youtube.com */
     static char kr[4200]; memset(ha, 0, sizeof *ha); snprintf(ha->url, sizeof ha->url, "https://music.youtube.com/youtubei/v1/%s%cprettyPrint=false", jalan, strchr(jalan, '?') ? '&' : '?');
-    snprintf(kr, sizeof kr, "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"" V_WEB "\",\"hl\":\"%s\",\"gl\":\"%s\"}}%s%s}", "en", yt_kode(S.negara), badan[0] ? "," : "", badan);
+    snprintf(kr, sizeof kr, "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"" V_WEB "\",\"hl\":\"%s\",\"gl\":\"%s\"}}%s%s}", S.bahasa ? "id" : "en", yt_kode(S.negara), badan[0] ? "," : "", badan);
     ha->ua = UA_WEB; ha->tambah = "Origin: https://music.youtube.com\r\nX-YouTube-Client-Name: 67\r\nX-YouTube-Client-Version: " V_WEB "\r\n"; ha->kirim = kr; ha->gzip = 1; ha->jalur = 1; ha->batal = batal; ha->kepala = s_kep; ha->isi = s_json; ha->p = js; json_mulai(js); int r = http_get(ha); return r == 200 ? 1 : tolak(g, "YouTube Music");
 }
 static int kirim_hal(Tmp *t, const char *jalan, const char *badan, volatile int *batal, char *g) { js->mau = m_hal; js->obj = o_hal; js->teks = 0; js->p = t; return minta_(jalan, badan, batal, g); }
 static void atur_tmp(Tmp *t, Halaman *h, u32 gen) { memset(t, 0, sizeof *t); t->h = h; t->gen = gen; t->album = !strncmp(h->id, "MPRE", 4); t->daftar = t->album || !strncmp(h->id, "VL", 2) || !strncmp(h->id, "RD", 2) || !strcmp(h->id, "cari"); }
 int yt_halaman(Halaman *h, u32 gen, volatile int *batal, char *g) {
-    if (!siapkan()) { strcpy(g, "Not enough memory"); return 0; } Tmp t; atur_tmp(&t, h, gen); static char b[700], q[300]; 
+    if (!siapkan()) { strcpy(g, T_("Not enough memory")); return 0; } Tmp t; atur_tmp(&t, h, gen); static char b[700], q[300]; 
     if (!strcmp(h->id, "cari")) { aman(q, sizeof q, h->judul); snprintf(b, sizeof b, "\"query\":\"%s\",\"params\":\"%s\"", q, h->param); return kirim_hal(&t, "search", b, batal, g); }
     if (!strncmp(h->id, "RD", 2)) { snprintf(b, sizeof b, "\"enablePersistentPlaylistPanel\":true,\"isAudioOnly\":true,\"tunerSettingValue\":\"AUTOMIX_SETTING_NORMAL\",\"playlistId\":\"%s\"", h->id); return kirim_hal(&t, "next", b, batal, g); }
     if (!strcmp(h->id, "FEmusic_charts")) {                              /* tangga lagu, lalu rilis baru dan suasana */
@@ -116,14 +116,14 @@ static void konteks(char *o, int m, const Klien *k) { snprintf(o, m, "\"context\
 static int pos_b(const Klien *k, const char *u, const char *kr, volatile int *batal) { static char tb[900]; memset(hb, 0, sizeof *hb); strcpy(hb->url, u); snprintf(tb, sizeof tb, "X-YouTube-Client-Name: %s\r\nX-YouTube-Client-Version: %s\r\nX-Goog-Api-Format-Version: 2\r\n%s%s%s", k->no, k->versi, vis[0] ? "X-Goog-Visitor-Id: " : "", vis, vis[0] ? "\r\n" : ""); hb->ua = k->ua; hb->tambah = tb; hb->kirim = kr; hb->gzip = 1; hb->jalur = 3; hb->sabar = 12000; hb->batal = batal; hb->kepala = s_kep; hb->isi = s_json; hb->p = jb; json_mulai(jb); return http_get(hb); }
 static int yt_siap_b(void) { if (!jb) { jb = calloc(1, sizeof *jb); if (jb) jb->r = malloc(JBUF); hb = calloc(1, sizeof *hb); } return jb && jb->r && hb; }
 int yt_alir(const char *id, int kl, Alir *a, volatile int *batal, char *g) {
-    if (!yt_siap_b()) { strcpy(g, "Not enough memory"); return -1; } const Klien *k = &KL[kl]; static char kt[1400], kr[1700], u[200];
+    if (!yt_siap_b()) { strcpy(g, T_("Not enough memory")); return -1; } const Klien *k = &KL[kl]; static char kt[1400], kr[1700], u[200];
     for (int coba = 0; coba < 2; coba++) {
         if (!vis[0]) { konteks(kt, sizeof kt, k); snprintf(kr, sizeof kr, "{%s}", kt); jb->mau = m_nol; jb->obj = 0; jb->teks = t_vis; jb->p = 0; if (pos_b(k, "https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false", kr, batal) < 0) { salin(g, 72, hb->galat); return -1; } }
         static const char A[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; u8 r[28]; char cpn[17], t[13]; plat_acak(r, 28); for (int i = 0; i < 16; i++) cpn[i] = A[r[i] & 63]; cpn[16] = 0; for (int i = 0; i < 12; i++) t[i] = A[r[16 + i] & 63]; t[12] = 0;
         konteks(kt, sizeof kt, k); snprintf(kr, sizeof kr, "{%s,\"videoId\":\"%s\",\"cpn\":\"%s\",\"contentCheckOk\":true,\"racyCheckOk\":true}", kt, id, cpn); snprintf(u, sizeof u, "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&t=%s&id=%s", t, id);
         memset(a, 0, sizeof *a); a->ua = k->ua; Cari c = {.a = a, .itag = S.mutu ? 139 : 140}; jb->mau = m_alir; jb->obj = o_alir; jb->teks = t_alir; jb->p = &c; int s = pos_b(k, u, kr, batal); if (*batal) return -1; if (s < 0) { salin(g, 72, hb->galat); return -1; }
-        if (s == 200 && c.hidup) { strcpy(g, "Live streams are not supported yet"); return 0; } if (s == 200 && (a->url[0] || a->hls[0]) && !strcmp(c.st, "OK")) { a->dibatasi = strstr(a->url, "52227522") != 0; return 1; }   /* percobaan YouTube: alamat ini hanya melayani awal lagu */
-        if (s != 200) snprintf(g, 72, "YouTube refused (%d)", s); else if (strstr(c.alasan, "bot") || !strcmp(c.st, "LOGIN_REQUIRED")) strcpy(g, "YouTube asks for a sign-in for this song"); else if (c.alasan[0]) salin(g, 72, c.alasan); else strcpy(g, "YouTube gave no audio address");
+        if (s == 200 && c.hidup) { strcpy(g, T_("Live streams are not supported yet")); return 0; } if (s == 200 && (a->url[0] || a->hls[0]) && !strcmp(c.st, "OK")) { a->dibatasi = strstr(a->url, "52227522") != 0; return 1; }   /* percobaan YouTube: alamat ini hanya melayani awal lagu */
+        if (s != 200) snprintf(g, 72, T_("YouTube refused (%d)"), s); else if (strstr(c.alasan, "bot") || !strcmp(c.st, "LOGIN_REQUIRED")) strcpy(g, T_("YouTube asks for a sign-in for this song")); else if (c.alasan[0]) salin(g, 72, c.alasan); else strcpy(g, T_("YouTube gave no audio address"));
         if (coba || (s == 200 && strcmp(c.st, "LOGIN_REQUIRED"))) break; vis[0] = 0;                /* identitas tamu yang basi: minta yang baru sekali */
     } return 0;
 }
