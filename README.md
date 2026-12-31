@@ -11,7 +11,7 @@ For the PSP Go and other PSPs with custom firmware. One `EBOOT.PBP` that talks d
 - **Home and Popular**: new releases, charts, top artists, moods and genres for the country you choose.
 - **Search** songs, videos, albums, playlists, and artists.
 - **Automatic mix**: play one song and similar songs are lined up after it.
-- **Video**: watch the video that goes with a song, full screen, in sync with the sound. 144p by default, 240p in Settings.
+- **Video (beta)**: watch the video that goes with a song, full screen, in sync with the sound. 144p by default, 240p in Settings.
 - **Scrolling lyrics** that follow the song.
 - **Favorites and playlists** stored on the PSP. YouTube albums and playlists can be saved too.
 - **Equalizer** with five bands and nine presets, a sound booster up to +9 dB with a peak limiter, and volume levelling between songs.
@@ -54,7 +54,9 @@ New installs start with the United States charts. Change this in Settings (SELEC
 | Queue | X play, □ remove |
 | Equalizer | L/R preset, ◀ ▶ choose band, ▲ ▼ adjust, □ flat |
 
-## Video
+## Video (beta)
+
+New in 1.7 BETA and not yet tested on many PSPs. If it misbehaves, open an issue and attach `data/video.txt`.
 
 On the player, press △ → Watch video. Choosing a result under Search → Videos opens the video directly. Many songs have only a still picture as their video.
 
