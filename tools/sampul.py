@@ -23,3 +23,7 @@ def latar(c):
         rr(c,24+i*32,236-h,18,h,6);c.set_source_rgba(*hx((0xFFC2D8,0xCDBDFF,0xA9DAFB,0xB6EBD8)[i%4],.42));c.fill()
     lambang(c,128,112,1.75);tulis(c,206,112,'Music',42,0xE0323C);tulis(c,206+c.text_extents('Music ')[4],112,'GO',42,0x5F43B0);c.select_font_face('Inter',C.FONT_SLANT_NORMAL,C.FONT_WEIGHT_NORMAL);c.set_font_size(15);c.move_to(208,138);c.set_source_rgba(*hx(0x5F6680));c.show_text('YouTube music player for PSP')
 buat(144,80,ikon,'../media/ICON0.PNG');buat(480,272,latar,'../media/PIC1.PNG')
+
+def ikon_web(o,z=8):                  # ikon yang sama, besar, sudut membulat dan tembus pandang, untuk halaman GitHub
+    s=C.ImageSurface(C.FORMAT_ARGB32,144*z,80*z);c=C.Context(s);c.scale(z,z);rr(c,0,0,144,80,12);c.clip();ikon(c);s.write_to_png(o);print(o,os.path.getsize(o))
+ikon_web('../docs/icon.png')

@@ -1,5 +1,7 @@
 # Music GO: a YouTube music player for PSP
 
+<img src="docs/icon.png" alt="Music GO icon" width="288">
+
 **Developed by Dea Avega Editya with the Claude Opus 5.6 model.**
 
 https://github.com/deavega/music-go
