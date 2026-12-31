@@ -1,10 +1,10 @@
 # Music GO: a YouTube music player for PSP
 
-<img src="docs/icon.png" alt="Music GO icon" width="288">
-
 **Developed by Dea Avega Editya with the Claude Opus 5.6 model.**
 
 https://github.com/deavega/music-go
+
+![Music GO on a PSP Go](docs/mockup.jpg)
 
 For the PSP Go and other PSPs with custom firmware. One `EBOOT.PBP` that talks directly to YouTube Music, with no computer in between and no account. Inspired by [Aeri](https://github.com/grapedjuice/aeri).
 
