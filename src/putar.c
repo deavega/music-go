@@ -12,33 +12,45 @@ volatile u32 uji_dek; u32 uji_us(void);
 /* ================= berkas lagu =================
    Tiga lagu sekaligus: yang diputar, yang disiapkan sesudahnya, dan yang diunduh untuk disimpan. ix menyimpan letak tiap beberapa bingkai supaya lompatan tepat. */
 #define NIX 12000
-typedef struct { u32 id; int f, baca, utuh, hz, saluran, he, langkah, n, tulis, siram, dur; float db; u32 pakai; u32 *o; u8 *b; int bn; } Bk;   /* n bingkai yang sudah tersiram ke berkas, siram = byte tersiram */
+typedef struct { u32 id; int f, baca, utuh, hz, saluran, he, langkah, n, tulis, siram, dur; float db; u32 pakai; u32 *o; u8 *b; int bn, luar; } Bk;   /* n bingkai yang sudah tersiram ke berkas, siram = byte tersiram */
 static Bk bk[3]; static int nb[3];                                        /* nb: bingkai termasuk yang masih di penyangga */
 #define PB 32768
 typedef struct { u32 m; int hz, saluran, he, langkah, n, byte, dur; float db; int no; } Kx;
 #define MGX 0x3149474Du
-static void nama(char *o, u32 id, const char *x) { sprintf(o, "tembolok/%08x.%s", (unsigned)id, x); }
+static int namal(char *o, int luar, u32 id, const char *x) { const char *d = luar ? plat_kartu() : "tembolok/"; if (!d) { o[0] = 0; return 0; } snprintf(o, 40, "%s%08x.%s", d, (unsigned)id, x); return 1; }   /* luar: kartu M2 */
+static void nama(char *o, u32 id, const char *x) { namal(o, 0, id, x); }
 static Bk *cari(u32 id) { for (int i = 0; i < 3; i++) if (bk[i].id == id && id) return &bk[i]; return 0; }
-static void tutup_(Bk *k) { if (k->f >= 0 && k->id) fl_tutup(k->f); k->f = -1; k->id = 0; k->n = k->siram = k->bn = k->utuh = 0; }
+static void tutup_(Bk *k) { if (k->f >= 0 && k->id) fl_tutup(k->f); k->f = -1; k->id = 0; k->n = k->siram = k->bn = k->utuh = k->luar = 0; }
 static Bk *kosong(u32 id) {                                               /* pakai tempat yang tidak sedang diputar */
     Bk *k = cari(id); if (!k) { int n = -1; for (int i = 0; i < 3; i++) { int v = !bk[i].id ? 4 : bk[i].id == P_.id ? 0 : bk[i].utuh ? 2 : 1; if (v > n) n = v, k = &bk[i]; } } if (!k->o) k->o = malloc(NIX * 4); if (!k->b) k->b = malloc(PB); if (!k->o || !k->b) return 0; if (k->id && !k->utuh) { char a[40]; nama(a, k->id, "bagian"); tutup_(k); plat_del(a); } else tutup_(k); return k;
 }
 int bk_ada(u32 id) {                                                      /* sudah lengkap di tembolok? sekalian dibuka */
-    kunci(KU_BERKAS); Bk *k = cari(id); if (k) { int r = k->utuh; lepas(KU_BERKAS); return r; } char a[40]; Kx x; int ok = 0; nama(a, id, "ix"); int f = fl_buka(a, 0);
-    if (f >= 0) { if (fl_baca(f, 0, &x, sizeof x) == sizeof x && x.m == MGX && x.no > 0 && x.no <= NIX && (k = kosong(id)) && fl_baca(f, sizeof x, k->o, x.no * 4) == x.no * 4) { nama(a, id, "aac"); k->f = fl_buka(a, 0); if (k->f >= 0) { k->id = id; if (fl_ukuran(k->f) == x.byte) { k->hz = x.hz; k->saluran = x.saluran; k->he = x.he; k->langkah = x.langkah; k->n = x.n; k->siram = x.byte; k->dur = x.dur; k->db = x.db; k->utuh = 1; nb[k - bk] = x.n; ok = 1; } else tutup_(k); } } fl_tutup(f); }
+    kunci(KU_BERKAS); Bk *k = cari(id); if (k) { int r = k->utuh; lepas(KU_BERKAS); return r; } char a[40]; Kx x; int ok = 0; for (int lu = 0; lu < 2 && !ok; lu++) { if (!namal(a, lu, id, "ix")) break; int f = fl_buka(a, 0);
+    if (f >= 0) { if (fl_baca(f, 0, &x, sizeof x) == sizeof x && x.m == MGX && x.no > 0 && x.no <= NIX && (k = kosong(id)) && fl_baca(f, sizeof x, k->o, x.no * 4) == x.no * 4) { namal(a, lu, id, "aac"); k->f = fl_buka(a, 0); if (k->f >= 0) { k->id = id; k->luar = lu; if (fl_ukuran(k->f) == x.byte) { k->hz = x.hz; k->saluran = x.saluran; k->he = x.he; k->langkah = x.langkah; k->n = x.n; k->siram = x.byte; k->dur = x.dur; k->db = x.db; k->utuh = 1; nb[k - bk] = x.n; ok = 1; } else tutup_(k); } } fl_tutup(f); } }
     lepas(KU_BERKAS); return ok;
 }
 int bk_mulai(u32 id, int hz, int sal, int he) { kunci(KU_BERKAS); Bk *k = cari(id); if (k && k->hz == hz && !k->utuh) { lepas(KU_BERKAS); return 1; } int ok = 0; if ((k = kosong(id))) { char a[40]; nama(a, id, "bagian"); plat_del(a); k->f = fl_buka(a, 1); if (k->f >= 0) { k->id = id; k->hz = hz; k->saluran = sal; k->he = he; k->langkah = 8; k->tulis = 0; k->db = 0; k->dur = 0; nb[k - bk] = 0; ok = 1; } } lepas(KU_BERKAS); return ok; }
 /* PSP yang tidur membuat pegangan berkas mati: buka lagi, lalu coba sekali lagi */
-static int buka_lagi(Bk *k) { char a[40]; if (k->f >= 0) fl_tutup(k->f); nama(a, k->id, k->utuh ? "aac" : "bagian"); k->f = fl_buka(a, !k->utuh); return k->f >= 0 && fl_ukuran(k->f) >= k->siram; }
+static int buka_lagi(Bk *k) { char a[40]; if (k->f >= 0) fl_tutup(k->f); k->f = -1; if (!namal(a, k->luar, k->id, k->utuh ? "aac" : "bagian")) return 0; k->f = fl_buka(a, !k->utuh); return k->f >= 0 && fl_ukuran(k->f) >= k->siram; }
 static int siram(Bk *k) { if (!k->bn) return 1; if (fl_tulis(k->f, k->siram, k->b, k->bn) != k->bn && (!buka_lagi(k) || fl_tulis(k->f, k->siram, k->b, k->bn) != k->bn)) return 0; k->siram += k->bn; k->bn = 0; k->n = nb[k - bk]; return 1; }
 int bk_bingkai(u32 id, const u8 *p, int n, int adts) { (void)adts; kunci(KU_BERKAS); Bk *k = cari(id); int ok = 0; if (k && !k->utuh) { int i = k - bk; if (k->bn + n > PB || (k->siram < 65536 && k->bn >= 4096)) ok = siram(k); else ok = 1; if (ok) { if (nb[i] % k->langkah == 0) { int s = nb[i] / k->langkah; if (s >= NIX) { for (int q = 0; q < NIX / 2; q++) k->o[q] = k->o[q * 2]; k->langkah *= 2; s = nb[i] / k->langkah; } if (nb[i] % k->langkah == 0) k->o[s] = k->siram + k->bn; } memcpy(k->b + k->bn, p, n); k->bn += n; nb[i]++; } } lepas(KU_BERKAS); return ok; }
 int bk_jumlah(u32 id) { kunci(KU_BERKAS); Bk *k = cari(id); int r = k ? nb[k - bk] : 0; lepas(KU_BERKAS); return r; }
-int bk_buang(u32 id) { char a[40]; kunci(KU_BERKAS); Bk *k = cari(id); if (k) tutup_(k); static const char *const X[] = {"bagian", "aac", "ix"}; for (int i = 0; i < 3; i++) { nama(a, id, X[i]); plat_del(a); } lepas(KU_BERKAS); return 1; }
+int bk_buang(u32 id) { char a[40]; kunci(KU_BERKAS); Bk *k = cari(id); if (k) tutup_(k); static const char *const X[] = {"bagian", "aac", "ix"}; for (int i = 0; i < 6; i++) if (namal(a, i / 3, id, X[i % 3])) plat_del(a); lepas(KU_BERKAS); return 1; }
+/* salin lagu utuh ke simpanan lain lalu hapus asalnya; pemutar yang sedang membacanya pindah tanpa terputus. 1 ok, 0 gagal, -1 dihentikan */
+int bk_pindah(u32 id, int ke, int (*terus)(void)) {
+    static const char *const X[] = {"aac", "ix"}; char a[40], b[40], c[40]; u8 *p = malloc(PB); if (!p) return 0; int r = 1;
+    for (int i = 0; i < 2 && r == 1; i++) { if (!namal(a, !ke, id, X[i]) || !namal(b, ke, id, i ? "ix-" : "tmp")) { r = 0; break; } int f = fl_buka(a, 0), g = f >= 0 ? (plat_del(b), fl_buka(b, 1)) : -1, z = f >= 0 ? fl_ukuran(f) : 0, o = 0; if (g < 0 || z <= 0) r = 0;
+        while (r == 1 && o < z) { int n = z - o < PB ? z - o : PB; if (!terus()) r = -1; else if (fl_baca(f, o, p, n) != n || fl_tulis(g, o, p, n) != n) r = 0; o += n; plat_tidur(2); } if (r == 1 && fl_ukuran(g) != z) r = 0; if (f >= 0) fl_tutup(f); if (g >= 0) fl_tutup(g); }
+    free(p); kunci(KU_BERKAS);
+    if (r == 1) { for (int i = 0; i < 2 && r == 1; i++) if (!namal(a, ke, id, i ? "ix-" : "tmp") || !namal(b, ke, id, X[i]) || !plat_nama(a, b)) r = 0; }
+    if (r == 1) { Bk *k = cari(id); if (k) { namal(c, ke, id, "aac"); int f = fl_buka(c, 0); if (f >= 0) { if (k->f >= 0) fl_tutup(k->f); k->f = f; k->luar = ke; } } for (int i = 0; i < 2; i++) if (namal(a, !ke, id, X[i])) plat_del(a); }
+    else for (int i = 0; i < 2; i++) if (namal(a, ke, id, i ? "ix-" : "tmp")) plat_del(a);
+    lepas(KU_BERKAS); return r;
+}
 void bk_selesai(u32 id, int utuh, int dur, float db) {
     kunci(KU_BERKAS); Bk *k = cari(id); if (k && !k->utuh) { k->dur = dur; k->db = db; if (utuh && siram(k)) { char a[40], b[40]; fl_tutup(k->f); nama(a, id, "bagian"); nama(b, id, "aac"); plat_nama(a, b); k->f = fl_buka(b, 0); int no = (k->n + k->langkah - 1) / k->langkah; Kx *x = malloc(sizeof *x + no * 4); if (x) { *x = (Kx){MGX, k->hz, k->saluran, k->he, k->langkah, k->n, k->siram, dur, db, no}; memcpy(x + 1, k->o, no * 4); nama(a, id, "ix"); plat_write(a, x, sizeof *x + no * 4); free(x); } k->utuh = 1; } } lepas(KU_BERKAS);
 }
-static int bk_baca(u32 id, int pos, u8 *p, int n, int *ada, int *utuh) { kunci(KU_BERKAS); Bk *k = cari(id); int r = 0; *ada = 0; *utuh = 0; if (k) { *ada = k->siram; *utuh = k->utuh; if (n > k->siram - pos) n = k->siram - pos; if (n > 0 && (r = fl_baca(k->f, pos, p, n)) <= 0) r = buka_lagi(k) ? fl_baca(k->f, pos, p, n) : 0; } lepas(KU_BERKAS); return r < 0 ? 0 : r; }
+static int bk_baca(u32 id, int pos, u8 *p, int n, int *ada, int *utuh) { kunci(KU_BERKAS); Bk *k = cari(id); int r = 0; *ada = 0; *utuh = 0; if (k) { *ada = k->siram; *utuh = k->utuh; if (n > k->siram - pos) n = k->siram - pos; if (n > 0 && (r = fl_baca(k->f, pos, p, n)) <= 0) { r = buka_lagi(k) ? fl_baca(k->f, pos, p, n) : 0; if (r <= 0 && k->luar) { tutup_(k); *ada = *utuh = 0; } } }   /* kartu dicabut: lagunya diambil lagi lewat WiFi */ lepas(KU_BERKAS); return r < 0 ? 0 : r; }
 static int bk_letak(u32 id, int bingkai, int *dari, int *hz, float *db) { kunci(KU_BERKAS); Bk *k = cari(id); int r = -1; if (k && k->n > 0) { *hz = k->hz; *db = k->db; if (bingkai < k->n) { int s = bingkai / k->langkah; r = k->o[s]; *dari = s * k->langkah; } else if (k->utuh) r = -2; } lepas(KU_BERKAS); return r; }
 /* ================= equalizer: lima pita ================= */
 const char *const EQ_N[] = {"Flat", "Bass", "Vocal", "Pop", "Rock", "Electronic", "Acoustic", "Clear", "Small earphones", "Custom"}; const int NEQ = 10;

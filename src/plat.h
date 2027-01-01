@@ -30,6 +30,9 @@ int plat_list(const char *dir, void (*cb)(const char *nama));
 int fl_buka(const char *nama, int tulis);                  /* tulis = baca+tulis, dibuat bila belum ada; -1 gagal */
 int fl_baca(int f, int pos, void *p, int n); int fl_tulis(int f, int pos, const void *p, int n); int fl_ukuran(int f); void fl_tutup(int f);
 int plat_sisa_mb(void);
+int plat_kartu_jenis(void);                               /* simpanan kedua: 0 tidak ada, 1 kartu M2 (aplikasi di memori PSP Go), 2 memori PSP Go (aplikasi di M2) */
+const char *plat_kartu(void);                             /* "ms0:/MusicGO/" kalau simpanan kedua terpasang sekarang, kalau tidak 0 */
+int plat_kartu_sisa(void);                                /* MB */
 /* utas & kunci */
 void plat_utas(const char *nama, void (*fn)(void), int prio, int tumpuk);
 enum { KU_DATA, KU_BERKAS, KU_PUTAR, KU_WIFI, KU_EPS, KU_TLS, KU_VIDEO, KU_ALIR, KU_N }; void kunci(int k); void lepas(int k);

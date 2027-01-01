@@ -1,7 +1,7 @@
 /* Data bersama. Semua yang di sini dijaga KU_DATA. */
 #pragma once
 #include "plat.h"
-#define VERSI "1.8"
+#define VERSI "1.9"
 #define JM(n) ((n) == 1 || S.bahasa ? "" : "s")            /* English plural */
 #define MAXBT 250                                          /* butir tiap halaman, juga batas lagu satu playlist */
 #define MAXRAK 16
@@ -16,7 +16,7 @@ enum { H_BERANDA, H_POPULER, H_CARI, H_PUSTAKA, H_TUMPUK, H_N = H_TUMPUK + 5 };
 typedef struct { u8 jenis, tokj, lanjut, lokal; int st, n, nrak; u32 gen; char id[64], param[56], judul[96], sub[96], seni[160], gal[72]; char rak[MAXRAK][52]; char tok[2600];
     int kol, atas; s16 rp[MAXRAK]; int rs; float gy, gx[MAXRAK]; Butir b[MAXBT]; } Halaman;              /* kol = pilihan pada daftar (-1 tombol atas), rs/rp = rak dan kartu terpilih, gy/gx = gulir halus */
 extern Halaman HL[H_N];
-typedef struct { u32 magik; u8 tema, mutu, rata, negara, hemat, acak, ulang, eq; s8 pita[5]; u8 temb, lirik, lantang; s32 profil; u8 bahasa, vmutu, sisa_[2]; u32 cadang[5]; } Setel;   /* mutu 0 = 128 kbps, 1 = 48 kbps; temb = batas tembolok */
+typedef struct { u32 magik; u8 tema, mutu, rata, negara, hemat, acak, ulang, eq; s8 pita[5]; u8 temb, lirik, lantang; s32 profil; u8 bahasa, vmutu, kartu, sisa_[1]; u32 cadang[5]; } Setel;   /* mutu 0 = 128 kbps, 1 = 48 kbps; temb = batas tembolok */
 const char *T_(const char *s);            /* bahasa.c: teks Inggris ke bahasa pilihan (S.bahasa 0 Inggris, 1 Indonesia) */
 extern Setel S;
 extern Lagu Q[MAXQ]; extern u16 urut[MAXQ]; extern int nq, qi;   /* antrean; urut = urutan putar, qi = letak di urut */
@@ -58,7 +58,7 @@ typedef struct { u32 id; int st; u32 warna, pakai; u32 *px, *kc; } Seni; Seni *s
 extern Brs LR[MAXLR]; extern int nlr, lr_st; extern char lr_id[12], lr_sumber[32]; void minta_lirik(void);
 extern const char *const NEGARA[][2]; extern const int NNEG; int tembolok_mb(void); void tembolok_pakai(u32 id); void tembolok_kosongkan(void);
 void kabari(const char *s);
-enum { U_TIDAK, U_TUNGGU, U_JALAN, U_SIAP, U_GAGAL }; int tembolok_ada(u32 id); int unduh_st(u32 id); int unduh_tambah(const Lagu *l); void unduh_hapus(u32 id); void unduh_kosongkan(void); int unduh_jumlah(int *mb); extern volatile u32 luring;   /* luring: sampai kapan WiFi dianggap tidak ada */
+enum { U_TIDAK, U_TUNGGU, U_JALAN, U_SIAP, U_GAGAL, U_KARTU }; int tembolok_ada(u32 id); int unduh_st(u32 id); int unduh_tambah(const Lagu *l); void unduh_hapus(u32 id); void unduh_kosongkan(void); int unduh_jumlah(int *mb); int unduh_di_kartu(void); int unduh_antre_pindah(void); int unduh_pindah(int ke); void unduh_pindah_batal(void); int lagu_di_kartu_lepas(u32 id); int bk_pindah(u32 id, int ke, int (*terus)(void));   /* U_KARTU: ada di M2, tetapi kartunya sedang tidak terpasang */ extern volatile u32 luring;   /* luring: sampai kapan WiFi dianggap tidak ada */
 /* ===== putar.c ===== */
 typedef struct { u32 id; int main, tunggu, rate, dur, akhir, galat, he; } Putar; extern volatile Putar P_;
 void putar_mulai(void); void putar_buka(const Lagu *l, int ms, int jalan); void putar_tutup(void); void putar_jeda(int j); void putar_ke(int ms); int putar_pos(void);

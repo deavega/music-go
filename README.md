@@ -69,6 +69,8 @@ Press △ on a song → Download, or choose the arrow button next to Play on an 
 
 Find them under Library → Downloads. They play without WiFi, covers included; lyrics, mixes, and video still need WiFi. Downloads hold up to 250 songs, about 1 MB per minute of music at 128 kbps, and are not removed by the cache limit or Clear cache. When the next song in the queue is not on the PSP and there is no WiFi, Music GO skips to one that is.
 
+**Saving to the M2 card.** On a PSP Go with a Memory Stick Micro (M2) inserted, set Settings → Save downloads to → M2 card. New downloads then go to the `MusicGO` folder on the card. To move songs you already have, open Library → Downloads and choose Move to M2 (or Move to internal after switching the setting back); you can keep listening while they move. If you take the card out, its songs stay in the list and play again as soon as the card is back; with WiFi on, they stream from YouTube Music in the meantime.
+
 ## If songs do not play
 
 YouTube changes its system from time to time, and an app that reads from it directly can stop working. Music GO tries several routes in turn. If all of them fail:

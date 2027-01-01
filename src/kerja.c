@@ -60,11 +60,15 @@ int sibuk_jaringan(void) { return kerjaA || kerjaB || t_hal || t_mix; }
 static u32 gagal_id[4]; static int gagal_n[4];
 #define MTB 500
 typedef struct { u32 id, byte, pakai; } Tb; static struct { u32 n; Tb t[MTB]; } tbk; static u32 tbj; static const int TBM[] = {100, 300, 700, 1500};
+#define TB_LUAR (1u << 31)                                                 /* dua bit teratas Tb.byte: ada di simpanan kedua; harus dipindah ke simpanan satunya */
+#define TB_PINDAH (1u << 30)
+#define TB_B(t) ((t)->byte & (TB_PINDAH - 1))
+static int dl_luar, dl_pindah, dl_kt = -1;
 static int dl_kotor = 1, dl_k, dl_siap, dl_mb, ndg; static u32 dg[MAXBT]; static volatile int dl_mau, smp_i; volatile u32 luring;   /* dg: unduhan yang gagal sampai dicoba lagi; dl_mau: pengguna baru saja meminta, WiFi boleh dinyalakan */
 static int di_dl(u32 id) { for (int i = 0; i < ndl; i++) if (cincang(DL[i].id) == id) return i; return -1; }
 static Tb *tb_cari(u32 id) { for (u32 i = 0; i < tbk.n; i++) if (tbk.t[i].id == id) return &tbk.t[i]; return 0; }
-static void dl_hitung(void) { if (!dl_kotor) return; dl_kotor = 0; dl_k = -1; dl_siap = 0; unsigned long long s = 0; for (int i = 0; i < ndl; i++) { u32 id = cincang(DL[i].id); Tb *t = tb_cari(id); if (t) { dl_siap++; s += t->byte; continue; } int g = 0; for (int j = 0; j < ndg; j++) g |= dg[j] == id; if (!g && dl_k < 0) dl_k = i; } dl_mb = (int)(s >> 20); }
-int tembolok_mb(void) { unsigned long long s = 0; for (u32 i = 0; i < tbk.n; i++) if (di_dl(tbk.t[i].id) < 0) s += tbk.t[i].byte; return (int)(s >> 20); }
+static void dl_hitung(void) { int kt = plat_kartu() != 0; if (!dl_kotor && kt == dl_kt) return; dl_kotor = 0; dl_kt = kt; dl_luar = dl_pindah = 0; dl_k = -1; dl_siap = 0; unsigned long long s = 0; for (int i = 0; i < ndl; i++) { u32 id = cincang(DL[i].id); Tb *t = tb_cari(id); if (t) { dl_luar += t->byte >> 31; dl_pindah += t->byte >> 30 & 1; if (kt || !(t->byte & TB_LUAR)) dl_siap++; s += TB_B(t); continue; } int g = 0; for (int j = 0; j < ndg; j++) g |= dg[j] == id; if (!g && dl_k < 0) dl_k = i; } dl_mb = (int)(s >> 20); }
+int tembolok_mb(void) { unsigned long long s = 0; for (u32 i = 0; i < tbk.n; i++) if (di_dl(tbk.t[i].id) < 0) s += TB_B(&tbk.t[i]); return (int)(s >> 20); }
 static u32 idq(int k) { return k >= 0 && k < nq ? cincang(Q[urut[k]].id) : 0; }
 static void tb_simpan(void) { plat_write("data/tembolok.dat", &tbk, 4 + tbk.n * sizeof(Tb)); }
 static void tb_pangkas(int mb) { while (tbk.n && (tembolok_mb() > mb || tbk.n >= MTB)) { int k = -1; for (u32 i = 0; i < tbk.n; i++) if (tbk.t[i].id != P_.id && tbk.t[i].id != idq(qi + 1) && di_dl(tbk.t[i].id) < 0 && (k < 0 || tbk.t[i].pakai < tbk.t[k].pakai)) k = i; if (k < 0) break; bk_buang(tbk.t[k].id); tbk.t[k] = tbk.t[--tbk.n]; } }
@@ -72,15 +76,20 @@ static void tb_catat(u32 id, u32 byte) { for (u32 i = 0; i < tbk.n; i++) if (tbk
 void tembolok_pakai(u32 id) { tb_catat(id, 0); for (int i = 0; i < 4; i++) if (gagal_id[i] == id) gagal_n[i] = 0; }
 void tembolok_kosongkan(void) { tb_pangkas(0); tb_simpan(); }
 /* ----- unduhan ----- */
-int tembolok_ada(u32 id) { return tb_cari(id) != 0; }
-int unduh_st(u32 id) { int k = di_dl(id); if (k < 0) return U_TIDAK; if (tb_cari(id)) return U_SIAP; if (un_id == id) return U_JALAN; for (int i = 0; i < ndg; i++) if (dg[i] == id) return U_GAGAL; return U_TUNGGU; }
+int lagu_di_kartu_lepas(u32 id) { Tb *t = tb_cari(id); return t && t->byte & TB_LUAR && !plat_kartu(); }
+int tembolok_ada(u32 id) { return tb_cari(id) != 0 && !lagu_di_kartu_lepas(id); }
+int unduh_di_kartu(void) { dl_hitung(); return dl_luar; } int unduh_antre_pindah(void) { dl_hitung(); return dl_pindah; }
+static int pd_minta; void unduh_pindah_batal(void) { for (u32 i = 0; i < tbk.n; i++) tbk.t[i].byte &= ~TB_PINDAH; tb_simpan(); dl_kotor = 1; pd_minta = 0; }
+int unduh_pindah(int ke) { int n = 0; pd_minta = 1; for (int i = 0; i < ndl; i++) { Tb *t = tb_cari(cincang(DL[i].id)); if (!t) continue; if ((int)(t->byte >> 31) != ke) { t->byte |= TB_PINDAH; n++; } else t->byte &= ~TB_PINDAH; } tb_simpan(); dl_kotor = 1; return n; }   /* ke 1 = simpanan kedua */
+static void tb_tandai(u32 id) { Tb *t = tb_cari(id); if (t && S.kartu && plat_kartu_jenis() && !(t->byte & TB_LUAR)) { t->byte |= TB_PINDAH; tb_simpan(); } dl_kotor = 1; }   /* unduhan baru mengikuti setelan */
+int unduh_st(u32 id) { int k = di_dl(id); if (k < 0) return U_TIDAK; if (tb_cari(id)) return lagu_di_kartu_lepas(id) ? U_KARTU : U_SIAP; if (un_id == id) return U_JALAN; for (int i = 0; i < ndg; i++) if (dg[i] == id) return U_GAGAL; return U_TUNGGU; }
 int unduh_jumlah(int *mb) { dl_hitung(); if (mb) *mb = dl_mb; return dl_siap; }
 static void dg_buang(u32 id) { for (int i = 0; i < ndg; i++) if (dg[i] == id) dg[i--] = dg[--ndg]; }
-int unduh_tambah(const Lagu *l) { u32 id = cincang(l->id); int st = unduh_st(id); dl_kotor = dl_mau = 1; luring = 0; if (st == U_GAGAL) { dg_buang(id); return 1; } if (st) return 2; if (ndl >= MAXBT) return 0; DL[ndl++] = *l; smp_i = 0; return 1; }   /* 1 masuk, 2 sudah ada, 0 penuh; pemanggil menyimpan daftarnya */
+int unduh_tambah(const Lagu *l) { u32 id = cincang(l->id); int st = unduh_st(id); dl_kotor = dl_mau = 1; luring = 0; if (st == U_GAGAL) { dg_buang(id); return 1; } if (st) return 2; if (ndl >= MAXBT) return 0; DL[ndl++] = *l; smp_i = 0; tb_tandai(id); return 1; }   /* 1 masuk, 2 sudah ada, 0 penuh; pemanggil menyimpan daftarnya */
 static void berkas_hapus(u32 id) { if (un_id == id && id != P_.id) batalB = 1; if (id == P_.id) return; Tb *t = tb_cari(id); bk_buang(id); if (t) { *t = tbk.t[--tbk.n]; tb_simpan(); } }   /* yang sedang diputar tetap ada sebagai tembolok biasa */
 void unduh_hapus(u32 id) { int k = di_dl(id); if (k < 0) return; memmove(&DL[k], &DL[k + 1], (--ndl - k) * sizeof *DL); pl_simpan(PL_UNDUH, DL, ndl); dg_buang(id); berkas_hapus(id); dl_kotor = 1; }
-void unduh_kosongkan(void) { int n = ndl; ndl = ndg = 0; pl_simpan(PL_UNDUH, DL, 0); for (int i = 0; i < n; i++) berkas_hapus(cincang(DL[i].id)); dl_kotor = 1; }
-static void yatim(const char *n) { char *e, a[60]; u32 id = strtoul(n, &e, 16); if (e != n + 8) return; int ada = 0; for (u32 i = 0; i < tbk.n; i++) ada |= tbk.t[i].id == id; if (!ada || !strcmp(e, ".bagian")) { snprintf(a, 60, "tembolok/%.40s", n); plat_del(a); } }
+void unduh_kosongkan(void) { int n = ndl; ndl = ndg = 0; pl_simpan(PL_UNDUH, DL, 0); for (int i = 0; i < n; i++) berkas_hapus(cincang(DL[i].id)); dl_kotor = 1; }   /* DL masih berisi walau ndl 0 */
+static void yatim(const char *n) { char *e, a[60]; u32 id = strtoul(n, &e, 16); if (e != n + 8) return; int ada = 0; for (u32 i = 0; i < tbk.n; i++) ada |= tbk.t[i].id == id && !(tbk.t[i].byte & TB_LUAR); if (!ada || !strcmp(e, ".bagian")) { snprintf(a, 60, "tembolok/%.40s", n); plat_del(a); } }
 static u32 *sid; static int nsid; static void s_yatim(const char *n) { u32 id = strtoul(n, 0, 16); for (int i = 0; i < nsid; i++) if (sid[i] == id) return; char a[60]; snprintf(a, 60, "data/sampul/%.40s", n); plat_del(a); }
 /* ================= B: alamat suara dan unduhan ================= */
 static Lagu lu; static Alir al; static Http hb; static Pisah ps; static u32 ut, ulj; static int ulb, gagal_u, geser_; static u32 da_id; static int da_byte, da_itag, da_n;          /* unduhan langsung yang bisa disambung dari byte terakhir */
@@ -88,6 +97,16 @@ static char js_[2400]; static int jsn = 0; static void catat_s(const char *f, co
 static int tanpa_wifi(void) { return luring && !plat_wifi_siap() && (s32)(luring - plat_ms()) > 0; }
 static u32 target_q(int *k) { if (!P_.id || !nq) return 0; u32 a = idq(qi); if (a != P_.id) return 0; for (int i = 0; i < 2; i++) { if (i && tanpa_wifi()) break; int q = qi + i; if (i && S.ulang == 2) break; if (i && q >= nq) { if (S.ulang == 1) q = 0; else break; } u32 id = idq(q); int g = 0; for (int x = 0; x < 4; x++) if (gagal_id[x] == id) g = gagal_n[x]; if (g > (i ? 0 : 2)) continue; if (!bk_ada(id)) { *k = q; return id; } if (!i && !P_.main) break; } return 0; }
 static u32 target(int *k) { u32 id = target_q(k); if (id) return id; dl_hitung(); if (dl_k < 0 || (!plat_wifi_siap() && (!dl_mau || tanpa_wifi()))) return 0; *k = -1 - dl_k; return cincang(DL[dl_k].id); }   /* k < 0: unduhan, dikerjakan kalau pemutar tidak butuh apa-apa */
+static volatile u32 pd_id; static int pd_gagal, pd_kt;
+static int nluar_(void) { int n = 0; for (u32 i = 0; i < tbk.n; i++) n += tbk.t[i].byte >> 31; return n; }
+static void k_yatim(const char *n) { char *e, a[60]; u32 id = strtoul(n, &e, 16); if (e != n + 8 || *e != '.') return; Tb *t = tb_cari(id); if (!strcmp(e, ".tmp") || !strcmp(e, ".ix-") || (nluar_() && !(t && t->byte & TB_LUAR))) { const char *d = plat_kartu(); if (d) { snprintf(a, 60, "%s%.20s", d, n); plat_del(a); } } }   /* lagu yang dihapus selagi kartunya dilepas */ static int pd_terus(void) { int k; kunci(KU_DATA); Tb *t = tb_cari(pd_id); int r = t && t->byte & TB_PINDAH && !target_q(&k); lepas(KU_DATA); return r && plat_kartu(); }
+static int pindahkan(void) {                                              /* satu lagu; 1 = ada yang dikerjakan */
+    int ke = 0, mb = 0; u32 id = 0; const char *kt = plat_kartu(); if (!kt) { pd_kt = 0; return 0; } if (!pd_kt) { char d[40]; salin(d, sizeof d, kt); d[strlen(d) - 1] = 0; kunci(KU_DATA); plat_list(d, k_yatim); pd_kt = 1; lepas(KU_DATA); } kunci(KU_DATA); for (u32 i = 0; i < tbk.n; i++) if (tbk.t[i].byte & TB_PINDAH) { id = tbk.t[i].id; ke = !(tbk.t[i].byte & TB_LUAR); mb = TB_B(&tbk.t[i]) >> 20; break; } lepas(KU_DATA); if (!id) return 0;
+    pd_id = id; int sisa = ke ? plat_kartu_sisa() : plat_sisa_mb(), penuh = sisa >= 0 && sisa < mb + 3, r = penuh ? 0 : bk_pindah(id, ke, pd_terus); if (!r && !penuh && !plat_kartu()) r = -1;
+    kunci(KU_DATA); Tb *t = tb_cari(id); if (r == 1) { pd_gagal = 0; if (t) { t->byte = TB_B(t) | (ke ? TB_LUAR : 0); tb_simpan(); dl_kotor = 1; int ada = 0; for (u32 i = 0; i < tbk.n; i++) ada |= tbk.t[i].byte & TB_PINDAH; dl_hitung(); if (!ada && pd_minta) pd_minta = 0, kabari(T_("Songs moved")); } }
+    else if (!r && (penuh || ++pd_gagal > 3)) { pd_gagal = 0; for (u32 i = 0; i < tbk.n; i++) if ((tbk.t[i].byte & TB_LUAR ? 0 : 1) == ke) tbk.t[i].byte &= ~TB_PINDAH; tb_simpan(); dl_kotor = 1; pd_minta = 0; kabari(penuh ? T_("Not enough space: the remaining songs stay where they are") : T_("Some songs could not be moved")); }
+    berubah = 1; if (!t && r == 1) bk_buang(id); lepas(KU_DATA); if (!r) plat_tidur(400); return 1;
+}
 static int masih(void) { u32 t = plat_ms(); terpakai = t; if (t - ut > 300) { ut = t; int k; kunci(KU_DATA); if (target(&k) != cincang(lu.id)) batalB = 1; if (t - ulj > 1500) { un_laju = (int)((long long)(un_dapat - ulb) * 1000 / (t - ulj)) / 1024; ulb = un_dapat; ulj = t; } lepas(KU_DATA); berubah = 2; } return batalB; }
 static int b_kep(Http *h) { return h->status != 200 && h->status != 206; }
 static u32 lb_t; static int lb_g, lb_n, lambat;                          /* penjaga kecepatan: di bawah 6 KB/dtk selama 8 detik = minta server lain, paling banyak tiga kali tiap lagu */
@@ -127,7 +146,8 @@ x: fl_tutup(hf); hf = -1; plat_del(HF); return r;
 }
 static void utasB(void) {
     for (;;) {
-        kunci(KU_DATA); int k = 0; u32 id = target(&k); if (id) lu = k < 0 ? DL[-1 - k] : Q[urut[k]]; kerjaB = !!id; un_id = id; if (!id) un_laju = 0; int utama = id && id == P_.id; lepas(KU_DATA); if (!id) { static int hangat; if (hangat < 2 && plat_wifi_siap() && HL[H_BERANDA].st != KJ_JALAN) { hangat++; batalB = 0; yt_nklien(); yt_hangat(&batalB); } plat_tidur(70); continue; }
+        kunci(KU_DATA); int k = 0; u32 id = target_q(&k); lepas(KU_DATA); if (!id && pindahkan()) continue;      /* dipindah dulu sebelum mengunduh lagi, supaya memori dalam tidak penuh */
+        kunci(KU_DATA); k = 0; id = target(&k); if (id) lu = k < 0 ? DL[-1 - k] : Q[urut[k]]; kerjaB = !!id; un_id = id; if (!id) un_laju = 0; int utama = id && id == P_.id; lepas(KU_DATA); if (!id) { static int hangat; if (hangat < 2 && plat_wifi_siap() && HL[H_BERANDA].st != KJ_JALAN) { hangat++; batalB = 0; yt_nklien(); yt_hangat(&batalB); } plat_tidur(70); continue; }
         char g[72] = ""; batalB = 0; ut = plat_ms(); un_total = un_dapat = 0; int ok = 0, r = -1; if (!siap_wifi(0, g, 72)) { kunci(KU_DATA); kabari(g); if (utama && P_.id == id) { P_.galat = 3; P_.main = 0; } kerjaB = 0; luring = (plat_ms() + 300000) | 1; if (k < 0) dl_mau = 0; berubah = 1; lepas(KU_DATA); if (!utama) { plat_tidur(3000); } else while (P_.galat == 3 && P_.id == id) plat_tidur(60); continue; }
         lb_n = 0; catat_s("LAGU %s %d dari %d", lu.id, k + 1, nq);
         for (int kl = 0, ul = 0; kl < yt_nklien() && !batalB && !ok;) {   /* jalur utama dicoba sampai empat kali dengan jawaban baru sebelum pindah jalur */
@@ -138,7 +158,7 @@ static void utasB(void) {
             if (al.url[0]) { salin(tahap, sizeof tahap, T_("Loading audio…")); t0 = plat_ms(); int g0 = geser_; g[0] = 0; r = lewat_dash(id, g); catat_s("  langsung: hasil %s%d, %d KB", r < 0 ? "-" : "", r < 0 ? -r : r, (geser_ - (geser_ > g0 ? g0 : 0)) / 1024); catat_s("  %s dalam %d ms", g[0] ? g : "done", plat_ms() - t0, 0); if (r == 1) { ok = 1; break; } if (r == -2 || batalB) break; if (!akhir_) { yt_tamu_baru(); ul++; continue; } }
             if (al.hls[0]) { salin(tahap, sizeof tahap, T_("Loading audio by the backup route…")); t0 = plat_ms(); r = lewat_hls(id, g); catat_s("  potongan: hasil %s%d (%d ms)", r < 0 ? "-" : "", r < 0 ? -r : r, plat_ms() - t0); if (r == 1) { ok = 1; break; } if (r == -2 || batalB) break; }
             if (r < 0 && !plat_wifi_siap()) break; kl++; ul = 0; }
-        if (ok) { bk_selesai(id, 1, al.dur, al.db); kunci(KU_DATA); int by = geser_ > un_dapat ? geser_ : un_dapat; tb_catat(id, by > 0 ? by : 1); if (P_.id == id && al.dur > 0) P_.dur = al.dur; if (k < 0) { dl_hitung(); if (dl_k < 0) { char s[96]; snprintf(s, 96, ndg ? T_("Downloads finished, %d failed") : T_("Downloads finished"), ndg); kabari(s); } } berubah = 1; lepas(KU_DATA); }
+        if (ok) { bk_selesai(id, 1, al.dur, al.db); kunci(KU_DATA); int by = geser_ > un_dapat ? geser_ : un_dapat; tb_catat(id, by > 0 ? by : 1); if (di_dl(id) >= 0) tb_tandai(id); if (P_.id == id && al.dur > 0) P_.dur = al.dur; if (k < 0) { dl_hitung(); if (dl_k < 0) { char s[96]; snprintf(s, 96, ndg ? T_("Downloads finished, %d failed") : T_("Downloads finished"), ndg); kabari(s); } } berubah = 1; lepas(KU_DATA); }
         else if (!batalB) { kunci(KU_DATA); int s = 0; for (int i = 0; i < 4; i++) if (gagal_id[i] == id) { s = i; break; } else if (gagal_n[i] < gagal_n[s]) s = i; if (gagal_id[s] != id) gagal_id[s] = id, gagal_n[s] = 0; if (r != -1) gagal_n[s] = 3; else gagal_n[s]++; if (gagal_n[s] > 2 && P_.id == id) { P_.galat = 4; P_.main = 0; salin(tahap, sizeof tahap, g); gagal_n[s] = 0; } else if (gagal_n[s] > 2 && k < 0) { gagal_n[s] = 0; if (di_dl(id) >= 0 && ndg < MAXBT) dg[ndg++] = id; dl_kotor = 1; dl_hitung(); if (dl_k < 0) { char m[96]; snprintf(m, 96, T_("Downloads finished, %d failed"), ndg); kabari(m); } } else if (gagal_n[s] <= 2) { berubah = 1; } berubah = 1; lepas(KU_DATA);
             char t[300]; int n = snprintf(t, 300, "%s | %s | hasil %d | byte %d dari %d\r\n", lu.id, g, r, geser_, al.byte); plat_write("data/gagal.txt", t, n); if (P_.id == id && P_.galat == 4) while (P_.galat == 4 && P_.id == id) plat_tidur(60); else plat_tidur(1200); }
         if (ok) { pisah_tutup(&ps); da_id = 0; }

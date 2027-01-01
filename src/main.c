@@ -77,7 +77,7 @@ void px_clip(int x, int y, int w, int h) {
     sceGuScissor(x, y, x1 - x, y1 - y);
 }
 /* ================= berkas: selalu relatif terhadap folder EBOOT ================= */
-static void J(char *o, const char *n, const char *x) { snprintf(o, 400, "%s%s%s", dir, n, x); }
+static void J(char *o, const char *n, const char *x) { snprintf(o, 400, "%s%s%s", n[0] && n[1] && n[2] && n[3] == ':' ? "" : dir, n, x); }   /* "ms0:/…" dipakai apa adanya */
 static int ada(const char *a) { SceIoStat s; return sceIoGetstat(a, &s) >= 0; }
 int plat_read(const char *n, void *p, int m) {
     char a[400]; J(a, n, ""); if (!ada(a)) { J(a, n, ".tmp"); if (!ada(a)) return -1; }      /* mati listrik di tengah penyimpanan */
@@ -95,7 +95,16 @@ int fl_buka(const char *n, int t) { char a[400]; J(a, n, ""); return sceIoOpen(a
 int fl_baca(int f, int p, void *b, int n) { if (sceIoLseek32(f, p, PSP_SEEK_SET) != p) return -1; return sceIoRead(f, b, n); }
 int fl_tulis(int f, int p, const void *b, int n) { if (sceIoLseek32(f, p, PSP_SEEK_SET) != p) return -1; return sceIoWrite(f, b, n); }
 int fl_ukuran(int f) { return sceIoLseek32(f, 0, PSP_SEEK_END); } void fl_tutup(int f) { sceIoClose(f); }
-int plat_sisa_mb(void) { static u32 b[5]; u32 *p = b; char d[8]; snprintf(d, 8, "%.4s", dir); if (d[3] != ':' || sceIoDevctl(d, 0x02425818, &p, sizeof p, 0, 0) < 0) return -1; return (int)((unsigned long long)b[1] * b[3] * b[4] >> 20); }
+static int sisa_(const char *d) { u32 b[5] = {0}, *p = b; if (sceIoDevctl(d, 0x02425818, &p, sizeof p, 0, 0) < 0 || !b[3] || !b[4]) return -1; return (int)((unsigned long long)b[1] * b[3] * b[4] >> 20); }
+int plat_sisa_mb(void) { char d[8]; snprintf(d, 8, "%.4s", dir); return d[3] == ':' ? sisa_(d) : -1; }
+#ifdef UJI
+#define KARTU2 "ms0:/KARTU/"
+#else
+#define KARTU2 "ef0:/MusicGO/"
+#endif
+static const char *kt_; int plat_kartu_jenis(void) { static int j = -1; if (j < 0) { j = !strncmp(dir, "ef0:", 4) ? 1 : 0; kt_ = "ms0:/MusicGO/"; if (!j) { char d[8]; snprintf(d, 8, "%.4s", KARTU2); if (sisa_(d) >= 0) { j = 2; kt_ = KARTU2; } } } return j; }
+int plat_kartu_sisa(void) { char d[8]; if (!plat_kartu_jenis()) return -1; snprintf(d, 8, "%.4s", kt_); return sisa_(d); }
+const char *plat_kartu(void) { static u32 t; static int ada_; if (!plat_kartu_jenis()) return 0; u32 n = plat_ms(); if (!t || n - t > 1500) { t = n | 1; int a = plat_kartu_sisa() >= 0; if (a && !ada_) { char d[40]; snprintf(d, 40, "%s", kt_); d[strlen(d) - 1] = 0; sceIoMkdir(d, 0777); } ada_ = a; } return ada_ ? kt_ : 0; }
 int plat_huruf(int pos, void *p, int n) {                                 /* PBP: letak PSAR ada di byte 0x24 */
     static SceUID f = -2; static u32 dasar; if (f == -2) { u32 h[10]; f = sceIoOpen(diri, PSP_O_RDONLY, 0); if (f >= 0 && sceIoRead(f, h, 40) == 40 && h[0] == 0x50425000) dasar = h[9]; }
     if (f < 0 || !dasar) return -1; if (sceIoLseek32(f, dasar + pos, PSP_SEEK_SET) < 0) return -1; int r = sceIoRead(f, p, n);
