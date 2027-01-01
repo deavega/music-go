@@ -1,7 +1,7 @@
 /* Data bersama. Semua yang di sini dijaga KU_DATA. */
 #pragma once
 #include "plat.h"
-#define VERSI "1.8 BETA"
+#define VERSI "1.8"
 #define JM(n) ((n) == 1 || S.bahasa ? "" : "s")            /* English plural */
 #define MAXBT 250                                          /* butir tiap halaman, juga batas lagu satu playlist */
 #define MAXRAK 16
