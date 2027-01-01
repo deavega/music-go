@@ -10,18 +10,18 @@ volatile Putar P_;
 volatile u32 uji_dek; u32 uji_us(void);
 #endif
 /* ================= berkas lagu =================
-   Dua lagu sekaligus: yang diputar dan yang disiapkan sesudahnya. ix menyimpan letak tiap beberapa bingkai supaya lompatan tepat. */
+   Tiga lagu sekaligus: yang diputar, yang disiapkan sesudahnya, dan yang diunduh untuk disimpan. ix menyimpan letak tiap beberapa bingkai supaya lompatan tepat. */
 #define NIX 12000
 typedef struct { u32 id; int f, baca, utuh, hz, saluran, he, langkah, n, tulis, siram, dur; float db; u32 pakai; u32 *o; u8 *b; int bn; } Bk;   /* n bingkai yang sudah tersiram ke berkas, siram = byte tersiram */
-static Bk bk[2]; static int nb[2];                                        /* nb: bingkai termasuk yang masih di penyangga */
+static Bk bk[3]; static int nb[3];                                        /* nb: bingkai termasuk yang masih di penyangga */
 #define PB 32768
 typedef struct { u32 m; int hz, saluran, he, langkah, n, byte, dur; float db; int no; } Kx;
 #define MGX 0x3149474Du
 static void nama(char *o, u32 id, const char *x) { sprintf(o, "tembolok/%08x.%s", (unsigned)id, x); }
-static Bk *cari(u32 id) { for (int i = 0; i < 2; i++) if (bk[i].id == id && id) return &bk[i]; return 0; }
+static Bk *cari(u32 id) { for (int i = 0; i < 3; i++) if (bk[i].id == id && id) return &bk[i]; return 0; }
 static void tutup_(Bk *k) { if (k->f >= 0 && k->id) fl_tutup(k->f); k->f = -1; k->id = 0; k->n = k->siram = k->bn = k->utuh = 0; }
 static Bk *kosong(u32 id) {                                               /* pakai tempat yang tidak sedang diputar */
-    Bk *k = cari(id); if (!k) { k = !bk[0].id ? &bk[0] : !bk[1].id ? &bk[1] : bk[0].id == P_.id ? &bk[1] : &bk[0]; } if (!k->o) k->o = malloc(NIX * 4); if (!k->b) k->b = malloc(PB); if (!k->o || !k->b) return 0; if (k->id && !k->utuh) { char a[40]; nama(a, k->id, "bagian"); tutup_(k); plat_del(a); } else tutup_(k); return k;
+    Bk *k = cari(id); if (!k) { int n = -1; for (int i = 0; i < 3; i++) { int v = !bk[i].id ? 4 : bk[i].id == P_.id ? 0 : bk[i].utuh ? 2 : 1; if (v > n) n = v, k = &bk[i]; } } if (!k->o) k->o = malloc(NIX * 4); if (!k->b) k->b = malloc(PB); if (!k->o || !k->b) return 0; if (k->id && !k->utuh) { char a[40]; nama(a, k->id, "bagian"); tutup_(k); plat_del(a); } else tutup_(k); return k;
 }
 int bk_ada(u32 id) {                                                      /* sudah lengkap di tembolok? sekalian dibuka */
     kunci(KU_BERKAS); Bk *k = cari(id); if (k) { int r = k->utuh; lepas(KU_BERKAS); return r; } char a[40]; Kx x; int ok = 0; nama(a, id, "ix"); int f = fl_buka(a, 0);

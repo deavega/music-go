@@ -1,7 +1,7 @@
 /* Data bersama. Semua yang di sini dijaga KU_DATA. */
 #pragma once
 #include "plat.h"
-#define VERSI "1.7 BETA"
+#define VERSI "1.8 BETA"
 #define JM(n) ((n) == 1 || S.bahasa ? "" : "s")            /* English plural */
 #define MAXBT 250                                          /* butir tiap halaman, juga batas lagu satu playlist */
 #define MAXRAK 16
@@ -20,14 +20,15 @@ typedef struct { u32 magik; u8 tema, mutu, rata, negara, hemat, acak, ulang, eq;
 const char *T_(const char *s);            /* bahasa.c: teks Inggris ke bahasa pilihan (S.bahasa 0 Inggris, 1 Indonesia) */
 extern Setel S;
 extern Lagu Q[MAXQ]; extern u16 urut[MAXQ]; extern int nq, qi;   /* antrean; urut = urutan putar, qi = letak di urut */
-extern Lagu FV[MAXBT]; extern int nfv; typedef struct { u32 no; char nama[40]; int n; char seni[160]; } Pl; extern Pl PL_[MAXPL]; extern int npl; extern Butir SV[MAXSV]; extern int nsv;
+extern Lagu FV[MAXBT]; extern int nfv; extern Lagu DL[MAXBT]; extern int ndl;   /* DL = unduhan: berkasnya di tembolok, tetapi tidak pernah dipangkas */
+ typedef struct { u32 no; char nama[40]; int n; char seni[160]; } Pl; extern Pl PL_[MAXPL]; extern int npl; extern Butir SV[MAXSV]; extern int nsv;
 void salin(char *o, int cap, const char *s);
 u32 cincang(const char *s); u32 sekarang(void); u32 menit2000(int th, int bl, int tg, int jam, int mnt);
 void dari_menit(u32 m, int *th, int *bl, int *tg, int *jam, int *mnt); u32 baca_tanggal(const char *s);
 void data_muat(void); int simpan_setel(void); int simpan_antrean(int ms); extern int awal_ms;
 int suka(const char *id); void ubah_suka(const Lagu *l); int pl_muat(u32 no, Lagu *l, int maks); int pl_simpan(u32 no, const Lagu *l, int n); u32 pl_baru(const char *nama); void pl_hapus(u32 no); int pl_tambah(u32 no, const Lagu *l);
 void riwayat(const Lagu *l); int tersimpan(const char *idx); void ubah_simpan(const Butir *b); void pustaka_susun(void); void lokal_buka(Halaman *h, u32 no);
-enum { PL_SUKA = 1, PL_RIWAYAT = 2, PL_AWAL = 10 };        /* nomor daftar lokal */
+enum { PL_SUKA = 1, PL_RIWAYAT = 2, PL_UNDUH = 3, PL_AWAL = 10 };        /* nomor daftar lokal */
 /* ===== json.c ===== */
 #define JD 72
 #define JBUF 98304
@@ -57,6 +58,7 @@ typedef struct { u32 id; int st; u32 warna, pakai; u32 *px, *kc; } Seni; Seni *s
 extern Brs LR[MAXLR]; extern int nlr, lr_st; extern char lr_id[12], lr_sumber[32]; void minta_lirik(void);
 extern const char *const NEGARA[][2]; extern const int NNEG; int tembolok_mb(void); void tembolok_pakai(u32 id); void tembolok_kosongkan(void);
 void kabari(const char *s);
+enum { U_TIDAK, U_TUNGGU, U_JALAN, U_SIAP, U_GAGAL }; int tembolok_ada(u32 id); int unduh_st(u32 id); int unduh_tambah(const Lagu *l); void unduh_hapus(u32 id); void unduh_kosongkan(void); int unduh_jumlah(int *mb); extern volatile u32 luring;   /* luring: sampai kapan WiFi dianggap tidak ada */
 /* ===== putar.c ===== */
 typedef struct { u32 id; int main, tunggu, rate, dur, akhir, galat, he; } Putar; extern volatile Putar P_;
 void putar_mulai(void); void putar_buka(const Lagu *l, int ms, int jalan); void putar_tutup(void); void putar_jeda(int j); void putar_ke(int ms); int putar_pos(void);

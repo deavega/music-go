@@ -12,6 +12,7 @@ For the PSP Go and other PSPs with custom firmware. One `EBOOT.PBP` that talks d
 - **Search** songs, videos, albums, playlists, and artists.
 - **Automatic mix**: play one song and similar songs are lined up after it.
 - **Video (beta)**: watch the video that goes with a song, full screen, in sync with the sound. 144p by default, 240p in Settings.
+- **Downloads (beta)**: keep songs, albums, or playlists on the PSP and play them without WiFi.
 - **Scrolling lyrics** that follow the song.
 - **Favorites and playlists** stored on the PSP. YouTube albums and playlists can be saved too.
 - **Equalizer** with five bands and nine presets, a sound booster up to +9 dB with a peak limiter, and volume levelling between songs.
@@ -61,6 +62,12 @@ New in 1.7 BETA and not yet tested on many PSPs. If it misbehaves, open an issue
 On the player, press △ → Watch video. Choosing a result under Search → Videos opens the video directly. Many songs have only a still picture as their video.
 
 The sound always comes first: when the PSP cannot keep up, pictures are dropped and the music plays on. `data/video.txt` lists the speed of the last video.
+
+## Downloads (beta)
+
+New in 1.8 BETA. Press △ on a song → Download, or choose the arrow button next to Play on an album or playlist to download all of its songs. Downloads continue in the background while WiFi is on.
+
+Find them under Library → Downloads. They play without WiFi, covers included; lyrics, mixes, and video still need WiFi. Downloads hold up to 250 songs, about 1 MB per minute of music at 128 kbps, and are not removed by the cache limit or Clear cache. When the next song in the queue is not on the PSP and there is no WiFi, Music GO skips to one that is.
 
 ## If songs do not play
 

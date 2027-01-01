@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <stddef.h>
 #define MG 0x314F474Du
-Setel S; Lagu Q[MAXQ]; u16 urut[MAXQ]; int nq, qi, awal_ms; Lagu FV[MAXBT]; int nfv; Pl PL_[MAXPL]; int npl; Butir SV[MAXSV]; int nsv; Halaman HL[H_N];
+Setel S; Lagu Q[MAXQ]; u16 urut[MAXQ]; int nq, qi, awal_ms; Lagu FV[MAXBT]; int nfv; Lagu DL[MAXBT]; int ndl; Pl PL_[MAXPL]; int npl; Butir SV[MAXSV]; int nsv; Halaman HL[H_N];
 void salin(char *o, int cap, const char *s) { int n = strlen(s); if (n >= cap) { n = cap - 1; while (n > 0 && (s[n] & 0xC0) == 0x80) n--; } memmove(o, s, n); o[n] = 0; }
 u32 cincang(const char *s) { u32 h = 2166136261u; while (*s) h = (h ^ (u8)*s++) * 16777619u; return h ? h : 1; }
 static int hari(int y, int m, int d) { y -= m <= 2; int e = y / 400, a = y - e * 400, t = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1; return e * 146097 + a * 365 + a / 4 - a / 100 + t - 730425; }   /* 2000-01-01 = 0 */
@@ -35,16 +35,16 @@ int tersimpan(const char *x) { for (int i = 0; i < nsv; i++) if (!strcmp(SV[i].i
 void ubah_simpan(const Butir *b) { Butir t = *b; for (int i = 0; i < nsv; i++) if (!strcmp(SV[i].idx, t.idx)) { memmove(&SV[i], &SV[i + 1], (--nsv - i) * sizeof *SV); goto x; } if (nsv >= MAXSV) nsv--; memmove(SV + 1, SV, nsv * sizeof *SV); SV[0] = t; nsv++; x: tulis("data/simpanan.dat", SV, sizeof *SV, nsv, 0); }
 static void tb(Halaman *h, int j, int rak, const char *jd, const char *kt, const char *sn, u32 w) { if (h->n >= MAXBT) return; Butir *b = &h->b[h->n++]; memset(b, 0, sizeof *b); b->jenis = j; b->rak = rak; b->warna = w; b->no = h->n - 1; salin(b->l.judul, 96, jd); salin(b->l.artis, 72, kt); salin(b->l.seni, 160, sn); }
 void pustaka_susun(void) {
-    Halaman *h = &HL[H_PUSTAKA]; h->st = KJ_OK; h->n = 0; h->nrak = 1; h->gen++; strcpy(h->rak[0], T_("My collection")); char k[40]; sprintf(k, T_("%d song%s"), nfv, JM(nfv)); tb(h, B_LOKAL, 0, T_("Favorites"), k, "", PL_SUKA); sprintf(k, T_("%d song%s"), nrw, JM(nrw)); tb(h, B_LOKAL, 0, T_("Recent"), k, "", PL_RIWAYAT);
+    Halaman *h = &HL[H_PUSTAKA]; h->st = KJ_OK; h->n = 0; h->nrak = 1; h->gen++; strcpy(h->rak[0], T_("My collection")); char k[40]; sprintf(k, T_("%d song%s"), nfv, JM(nfv)); tb(h, B_LOKAL, 0, T_("Favorites"), k, "", PL_SUKA); sprintf(k, T_("%d song%s"), ndl, JM(ndl)); tb(h, B_LOKAL, 0, T_("Downloads"), k, "", PL_UNDUH); sprintf(k, T_("%d song%s"), nrw, JM(nrw)); tb(h, B_LOKAL, 0, T_("Recent"), k, "", PL_RIWAYAT);
     for (int i = 0; i < npl; i++) { sprintf(k, T_("%d song%s"), PL_[i].n, JM(PL_[i].n)); tb(h, B_LOKAL, 0, PL_[i].nama, k, PL_[i].seni, PL_[i].no); } if (npl < MAXPL) tb(h, B_BUATPL, 0, T_("New playlist"), "", "", 0);
     if (nsv) { strcpy(h->rak[1], T_("Saved albums and playlists")); h->nrak = 2; for (int i = 0; i < nsv && h->n < MAXBT; i++) { h->b[h->n] = SV[i]; h->b[h->n].rak = 1; h->b[h->n].no = h->n; h->n++; } }
 }
 void lokal_buka(Halaman *h, u32 no) {
-    memset(h, 0, offsetof(Halaman, b)); h->gen = plat_ms() | 1; h->st = KJ_OK; h->lokal = no; h->nrak = 1; h->kol = 0; static Lagu t[MAXBT]; int n = no == PL_SUKA ? nfv : no == PL_RIWAYAT ? nrw : pl_muat(no, t, MAXBT); const Lagu *a = no == PL_SUKA ? FV : no == PL_RIWAYAT ? RW : t; strcpy(h->judul, no == PL_SUKA ? T_("Favorites") : T_("Recent")); for (int i = 0; i < npl; i++) if (PL_[i].no == no) strcpy(h->judul, PL_[i].nama), strcpy(h->seni, PL_[i].seni);
+    memset(h, 0, offsetof(Halaman, b)); h->gen = plat_ms() | 1; h->st = KJ_OK; h->lokal = no; h->nrak = 1; h->kol = 0; static Lagu t[MAXBT]; int n = no == PL_SUKA ? nfv : no == PL_RIWAYAT ? nrw : no == PL_UNDUH ? ndl : pl_muat(no, t, MAXBT); const Lagu *a = no == PL_SUKA ? FV : no == PL_RIWAYAT ? RW : no == PL_UNDUH ? DL : t; strcpy(h->judul, no == PL_SUKA ? T_("Favorites") : no == PL_UNDUH ? T_("Downloads") : T_("Recent")); for (int i = 0; i < npl; i++) if (PL_[i].no == no) strcpy(h->judul, PL_[i].nama), strcpy(h->seni, PL_[i].seni);
     for (int i = 0; i < n; i++) { Butir *b = &h->b[i]; memset(b, 0, sizeof *b); b->no = i; b->l = a[i]; } h->n = n; sprintf(h->sub, T_("%d song%s"), n, JM(n));
 }
 void data_muat(void) {
     plat_mkdir("data"); plat_mkdir("tembolok"); plat_mkdir("data/sampul"); if (!baca("data/setelan.dat", &S, sizeof S, 1, 0)) S = (Setel){.magik = MG, .negara = 3, .rata = 1, .hemat = 1, .temb = 1, .profil = -1};
     u32 x = 0; nq = baca("data/antrean.dat", Q, sizeof *Q, MAXQ, &x); awal_ms = x; x = 0; if (baca("data/urutan.dat", urut, 2, MAXQ, &x) != nq) { for (int i = 0; i < nq; i++) urut[i] = i; x = 0; } for (int i = 0; i < nq; i++) if (urut[i] >= nq) urut[i] = 0; qi = (int)x < nq ? (int)x : 0;
-    nfv = pl_muat(PL_SUKA, FV, MAXBT); nrw = pl_muat(PL_RIWAYAT, RW, NRW); npl = baca("data/playlist.dat", PL_, sizeof *PL_, MAXPL, 0); nsv = baca("data/simpanan.dat", SV, sizeof *SV, MAXSV, 0); pustaka_susun();
+    nfv = pl_muat(PL_SUKA, FV, MAXBT); ndl = pl_muat(PL_UNDUH, DL, MAXBT); nrw = pl_muat(PL_RIWAYAT, RW, NRW); npl = baca("data/playlist.dat", PL_, sizeof *PL_, MAXPL, 0); nsv = baca("data/simpanan.dat", SV, sizeof *SV, MAXSV, 0); pustaka_susun();
 }
